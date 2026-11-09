@@ -45,7 +45,9 @@ export class UnifiAdapter implements Adapter {
     if (!o.apiKey) throw new Error("UniFi apiKey is empty");
     this.basePath = o.basePath ?? "/proxy/network/integration";
     this.now = o.now ?? Date.now; this.timeoutMs = o.timeoutMs ?? 8000;
-    this.agent = new https.Agent({ ca: o.ca, rejectUnauthorized: !o.insecureTls, keepAlive: true });
+    // With a pinned cert, trust is "this exact certificate", so the name check is skipped (consoles usually present CN=unifi.local, not their IP).
+    // The chain is still verified against the pinned cert, so any other certificate is rejected.
+    this.agent = new https.Agent({ ca: o.ca, rejectUnauthorized: !o.insecureTls, keepAlive: true, ...(o.ca ? { checkServerIdentity: () => undefined } : {}) });
   }
 
   private get<T>(path: string, query: Record<string, string | number> = {}): Promise<T> {

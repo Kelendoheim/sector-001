@@ -158,4 +158,25 @@ describe("UnifiAdapter", () => {
     const err = await new UnifiAdapter({ id: "u", baseUrl: base, apiKey: KEY }).poll().catch((e: Error) => e);
     expect((err as Error).message).toMatch(/certificate is not trusted.*pin-cert/s);
   });
+
+  describe("pinned certificate whose name does not match the IP (typical UniFi: CN=unifi.local)", () => {
+    const mkCert = (cn: string) => {
+      const d = mkdtempSync(join(tmpdir(), "s001-nosan-"));
+      execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", join(d, "k.pem"), "-out", join(d, "c.pem"), "-subj", `/CN=${cn}`, "-days", "2"], { stdio: "ignore" });
+      return { key: readFileSync(join(d, "k.pem")), cert: readFileSync(join(d, "c.pem"), "utf8") };
+    };
+    const serve = async (c: { key: Buffer; cert: string }) => {
+      const s2 = https.createServer({ key: c.key, cert: c.cert }, (_q, r) => { r.writeHead(200, { "content-type": "application/json" }); r.end(JSON.stringify({ count: 0, totalCount: 0, offset: 0, limit: 200, data: [{ id: "s", name: "Default" }], applicationVersion: "1" })); });
+      await new Promise<void>((r) => s2.listen(0, "127.0.0.1", r));
+      return { s2, url: `https://127.0.0.1:${(s2.address() as AddressInfo).port}` };
+    };
+    it("accepts the exact pinned certificate even though its name is not the IP", async () => {
+      const c = mkCert("unifi.local"); const { s2, url } = await serve(c);
+      try { await expect(new UnifiAdapter({ id: "u", baseUrl: url, apiKey: KEY, ca: c.cert }).poll()).resolves.toBeDefined(); } finally { s2.close(); }
+    });
+    it("rejects a different certificate than the pinned one", async () => {
+      const served = mkCert("unifi.local"); const pinned = mkCert("unifi.local"); const { s2, url } = await serve(served);
+      try { await expect(new UnifiAdapter({ id: "u", baseUrl: url, apiKey: KEY, ca: pinned.cert }).poll()).rejects.toThrow(); } finally { s2.close(); }
+    });
+  });
 });
