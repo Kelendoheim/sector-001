@@ -1,4 +1,4 @@
-# <NAME TBD> — design (rev 2, Nov 9 2026)
+# Sector 001 — design (rev 2, Nov 9 2026)
 
 A self-hosted telemetry and automation dashboard for a home network and server lab,
 with an LCARS-inspired interface. Fan project; not affiliated with or endorsed by

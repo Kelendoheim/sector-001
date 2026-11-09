@@ -1,0 +1,12 @@
+import type { Rule } from "@sector-001/core";
+
+/** Default rule pack. Themed text first; the plain text always carries the real numbers. */
+export const DEFAULT_RULES: Rule[] = [
+  { id: "mem-high", metric: "*.memory.used_pct", when: { op: ">", value: 90 }, forMs: 0, severity: "critical",
+    message: "Warning: hull breach on {metric} \u2014 memory at {value}{unit}",
+    plain: "{source} {metric} is {value}{unit}, above 90%" },
+  { id: "cpu-high", metric: "*.cpu.used_pct", when: { op: ">", value: 85 }, forMs: 10000, severity: "warning",
+    message: "Engines running hot: {metric} at {value}{unit}", plain: "{source} {metric} is {value}{unit}, above 85% for 10s" },
+  { id: "ctr-down", metric: "*.container.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",
+    message: "Life support offline: {metric}", plain: "{source} {metric} reports down" },
+];

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+config/config.yaml
+config/*.local.yaml
+data/
+captures/
+*.sqlite
+*.log
+playwright-report/
+test-results/

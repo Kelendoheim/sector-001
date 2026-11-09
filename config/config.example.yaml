@@ -1,0 +1,9 @@
+# Copy to config/config.yaml (gitignored). Values here are fake examples.
+mode: demo            # demo | live
+server:
+  host: 127.0.0.1     # live mode accepts loopback only
+  port: 8001
+  token: ${SECTOR_TOKEN}   # required in live mode, 16+ characters
+adapters:
+  - { id: sim, kind: sim, intervalMs: 2000 }
+# rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts

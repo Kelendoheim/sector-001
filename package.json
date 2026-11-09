@@ -1,0 +1,16 @@
+{
+  "name": "sector-001",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Self-hosted home network and server telemetry dashboard with an original LCARS-inspired interface.",
+  "license": "MIT",
+  "packageManager": "pnpm@10.0.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build",
+    "dev:daemon": "pnpm --filter @sector-001/daemon dev",
+    "dev:ui": "pnpm --filter @sector-001/ui dev"
+  }
+}

@@ -1,0 +1,42 @@
+import { readFileSync } from "node:fs";
+import { parse } from "yaml";
+import { z } from "zod";
+import { Rule } from "@sector-001/core";
+
+const Adapter = z.object({ id: z.string().min(1), kind: z.string().min(1), intervalMs: z.number().int().min(500).default(5000) }).catchall(z.unknown());
+
+export const Config = z.object({
+  mode: z.enum(["demo", "live"]).default("demo"),
+  server: z.object({
+    host: z.string().default("127.0.0.1"),
+    port: z.number().int().min(1).max(65535).default(8001),
+    /** Required in live mode. Written as ${ENV_NAME} in the YAML. */
+    token: z.string().optional(),
+  }).default({ host: "127.0.0.1", port: 8001 }),
+  adapters: z.array(Adapter).default([]),
+  rules: z.array(Rule).default([]),
+});
+export type Config = z.infer<typeof Config>;
+
+/** Replace ${VAR} with env values. Throws naming the variable, never printing a value. */
+export function interpolate(raw: string, env: NodeJS.ProcessEnv): string {
+  return raw.replace(/\$\{([A-Z0-9_]+)\}/g, (_m, name: string) => {
+    const v = env[name];
+    if (v === undefined || v === "") throw new Error(`config references \${${name}} but that environment variable is not set`);
+    return v;
+  });
+}
+
+export function parseConfig(raw: string, env: NodeJS.ProcessEnv): Config {
+  const cfg = Config.parse(parse(interpolate(raw, env)) ?? {});
+  if (cfg.mode === "live") {
+    if (!cfg.server.token || cfg.server.token.length < 16) throw new Error("live mode requires server.token of at least 16 characters");
+    if (cfg.server.host !== "127.0.0.1" && cfg.server.host !== "::1" && cfg.server.host !== "localhost")
+      throw new Error("live mode binds to loopback only; use an SSH tunnel or an authenticating reverse proxy for remote access");
+  }
+  return cfg;
+}
+
+export function loadConfig(path: string, env: NodeJS.ProcessEnv): Config {
+  return parseConfig(readFileSync(path, "utf8"), env);
+}
