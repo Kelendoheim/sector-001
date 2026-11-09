@@ -49,6 +49,8 @@ export const Rule = z.object({
   source: z.string().optional(),
   when: Predicate,
   forMs: z.number().int().nonnegative().default(0),
+  /** Hysteresis: once firing, stay firing until this holds (defaults to the negation of `when`). */
+  clearWhen: Predicate.optional(),
   severity: Severity,
   message: z.string(),              // template: {source} {metric} {value} {unit}
   plain: z.string().optional(),

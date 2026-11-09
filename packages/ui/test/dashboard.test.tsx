@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import axe from "axe-core";
+import type { AlertEvent, Reading } from "@sector-001/core";
+import { Dashboard } from "../src/App.js";
+import { initialState, reduce, type State } from "../src/lib/store.js";
+
+const rd = (metric: string, value: number | string): Reading => ({ source: "sim", metric, value, at: 1 });
+const alert: AlertEvent = { id: "a1", ruleId: "mem-high", severity: "critical", state: "firing", message: "Warning: hull breach on node2.memory.used_pct \u2014 memory at 97%", plain: "sim node2.memory.used_pct is 97%, above 90%", source: "sim", metric: "node2.memory.used_pct", value: 97, at: 1 };
+
+function populated(withAlert: boolean): State {
+  let s = reduce(initialState, { type: "hello", version: "0", mode: "demo" });
+  s = reduce(s, { type: "connection", connected: true });
+  const readings = ["node1", "node2"].flatMap((n) => [rd(`${n}.cpu.used_pct`, 20), rd(`${n}.memory.used_pct`, n === "node2" && withAlert ? 97 : 50), rd(`${n}.disk.used_pct`, 60), rd(`${n}.container.state`, "up")]);
+  s = reduce(s, { type: "snapshot", readings, alerts: withAlert ? [alert] : [] });
+  return s;
+}
+
+async function violations(container: HTMLElement) {
+  // color-contrast needs real layout; jsdom cannot compute it, so it is checked in the browser pass instead.
+  const r = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  return r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
+}
+
+describe("Dashboard", () => {
+  it("renders nodes and an all-clear banner when nothing is firing", () => {
+    render(<Dashboard state={populated(false)} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Sector 001" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/all systems nominal/i);
+    expect(screen.getAllByRole("progressbar").length).toBe(6);
+  });
+  it("shows the alert banner with themed and plain text when something is firing", () => {
+    render(<Dashboard state={populated(true)} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("hull breach");
+    expect(screen.getByRole("alert")).toHaveTextContent("above 90%");
+  });
+  it("shows link lost when disconnected", () => {
+    render(<Dashboard state={initialState} />);
+    expect(screen.getByText("Link lost")).toBeInTheDocument();
+    expect(screen.getByText(/waiting for telemetry/i)).toBeInTheDocument();
+  });
+  it("has no axe violations (nominal, alerting, and disconnected)", async () => {
+    for (const st of [populated(false), populated(true), initialState]) {
+      const { container, unmount } = render(<Dashboard state={st} />);
+      expect(await violations(container)).toEqual([]);
+      unmount();
+    }
+  });
+});

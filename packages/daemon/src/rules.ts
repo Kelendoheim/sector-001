@@ -47,7 +47,8 @@ export class RulesEngine {
       const key = `${rule.id}|${r.source}|${r.metric}`;
       const tr = this.tracks.get(key) ?? { since: null, firing: false };
       this.tracks.set(key, tr);
-      const ok = holds(rule.when, r.value);
+      // While firing, a rule with clearWhen stays firing until clearWhen holds (hysteresis).
+      const ok = tr.firing && rule.clearWhen ? !holds(rule.clearWhen, r.value) : holds(rule.when, r.value);
       if (ok) {
         tr.since ??= r.at;
         if (!tr.firing && r.at - tr.since >= rule.forMs) {
@@ -70,7 +71,7 @@ export class RulesEngine {
       : `${r.source} ${r.metric} = ${r.value}${r.unit ?? ""} (${state})`;
     return {
       id: `${rule.id}-${++this.seq}`, ruleId: rule.id, severity: rule.severity, state,
-      message: state === "firing" ? render(rule.message, r) : `Resolved: ${render(rule.message, r)}`,
+      message: state === "firing" ? render(rule.message, r) : `All clear: ${r.metric} at ${r.value}${r.unit ?? ""}`,
       plain, source: r.source, metric: r.metric, value: r.value, at: r.at,
     };
   }

@@ -70,4 +70,21 @@ describe("RulesEngine", () => {
     expect(e.evaluate({ source: "docker", metric: "ctr.state", value: "up", at: 0 })).toEqual([]);
     expect(e.evaluate({ source: "docker", metric: "ctr.state", value: "down", at: 1 })[0]!.message).toBe("ctr.state is down");
   });
+
+  it("hysteresis: stays firing until clearWhen holds, so a value hovering at the threshold does not flap", () => {
+    const e = new RulesEngine([rule({ clearWhen: { op: "<", value: 85 } })]);
+    expect(e.evaluate(r(91, 0))).toHaveLength(1);
+    expect(e.evaluate(r(89, 1))).toEqual([]);   // below 90 but not below 85: still firing
+    expect(e.evaluate(r(91, 2))).toEqual([]);   // no re-fire
+    const out = e.evaluate(r(80, 3));
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ state: "resolved", value: 80 });
+  });
+
+  it("resolved messages are short and do not repeat the warning text", () => {
+    const e = new RulesEngine([rule()]);
+    e.evaluate(r(95, 0));
+    const out = e.evaluate(r(40, 1));
+    expect(out[0]!.message).toBe("All clear: node2.memory.used_pct at 40%");
+  });
 });

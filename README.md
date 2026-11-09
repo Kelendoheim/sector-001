@@ -5,11 +5,12 @@ A self-hosted telemetry and automation dashboard for a home network and server l
 Fan project. Not affiliated with, or endorsed by, Paramount or CBS. No Star Trek assets, fonts or trademarks are used; the visual style is original CSS.
 
 ## Status
-Milestone 1 in progress. The daemon (rules engine, simulated fleet, config loader, HTTP + WebSocket server with token auth) is built and tested. The React interface is next. See `docs/DESIGN.md` for the architecture and milestones.
+Milestone 1 complete: daemon (rules engine with hysteresis, simulated fleet, token-authed HTTP + WebSocket) and a React interface with a small LCARS-inspired component set. Real-device adapters start at milestone 2. See `docs/DESIGN.md`.
 
 ## Try it (demo mode, no hardware)
     pnpm install
     pnpm --filter @sector-001/daemon start      # simulated fleet on 127.0.0.1:8001
+    pnpm --filter @sector-001/ui dev            # dashboard on http://127.0.0.1:5173
     pnpm test
 
 Demo mode simulates three nodes. Node 2 slowly leaks memory so you can watch an alert fire after about 100 seconds.
