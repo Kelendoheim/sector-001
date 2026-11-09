@@ -72,4 +72,14 @@ describe("Dashboard with real-host data", () => {
     render(<Dashboard state={s} />);
     expect(screen.queryByText("Container")).toBeNull();
   });
+  it("shows a Network gear section with devices and client counts when UniFi data exists", () => {
+    let s = reduce(initialState, { type: "connection", connected: true });
+    for (const r of [rd("unifi.devices.total", 2), rd("unifi.device.Gateway-Main.state", "up"), rd("unifi.device.Garage-AP.state", "down"), rd("unifi.clients.total", 6), rd("unifi.clients.wired", 3), rd("unifi.clients.wireless", 3)])
+      s = reduce(s, { type: "reading", reading: { ...r, source: "unifi" } });
+    render(<Dashboard state={s} />);
+    expect(screen.getByRole("heading", { name: "Network gear" })).toBeInTheDocument();
+    expect(screen.getByText("Gateway-Main")).toBeInTheDocument();
+    expect(screen.getByText("Garage-AP")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Clients: 6" })).toBeInTheDocument();
+  });
 });

@@ -68,6 +68,34 @@ export function selectAdapters(s: State): AdapterView[] {
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
 
+export interface NetDevice { name: string; state: string; cpu?: number; rx?: number; tx?: number }
+export interface NetworkView {
+  devices: NetDevice[];
+  clients: { total?: number; wired?: number; wireless?: number; guest?: number };
+  updatable?: number; version?: string;
+}
+
+export function selectNetwork(s: State): NetworkView {
+  const by = new Map<string, NetDevice>();
+  const clients: NetworkView["clients"] = {}; let updatable: number | undefined; let version: string | undefined;
+  for (const r of s.readings.values()) {
+    if (!r.metric.startsWith("unifi.")) continue;
+    const m = /^unifi\.device\.(.+?)\.(state|cpu\.used_pct|uplink\.rx_mbps|uplink\.tx_mbps)$/.exec(r.metric);
+    if (m) {
+      const d = by.get(m[1]!) ?? { name: m[1]!, state: "unknown" };
+      if (m[2] === "state") d.state = String(r.value);
+      else if (typeof r.value === "number") { if (m[2] === "cpu.used_pct") d.cpu = r.value; else if (m[2] === "uplink.rx_mbps") d.rx = r.value; else d.tx = r.value; }
+      by.set(m[1]!, d); continue;
+    }
+    const c = /^unifi\.clients\.(total|wired|wireless|guest)$/.exec(r.metric);
+    if (c && typeof r.value === "number") clients[c[1] as keyof NetworkView["clients"]] = r.value;
+    if (r.metric === "unifi.devices.updatable" && typeof r.value === "number") updatable = r.value;
+    if (r.metric === "unifi.controller.version") version = String(r.value);
+  }
+  const devices = [...by.values()].filter((d) => d.state !== "gone").sort((a, b) => a.name.localeCompare(b.name));
+  return { devices, clients, updatable, version };
+}
+
 export interface NodeView { id: string; cpu?: number; memory?: number; disk?: number; container?: string; sources: string[] }
 
 export function selectNodes(s: State): NodeView[] {

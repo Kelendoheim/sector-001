@@ -3,7 +3,11 @@ import type { Config } from "./config.js";
 import { SimAdapter } from "./sim.js";
 import { HostAdapter } from "./adapters/host.js";
 import { DockerAdapter } from "./adapters/docker.js";
+import { UnifiAdapter } from "./adapters/unifi.js";
 import { GuardedAdapter } from "./adapters/breaker.js";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { findRoot } from "./paths.js";
 
 type AdapterCfg = Config["adapters"][number];
 
@@ -14,6 +18,14 @@ export function createAdapter(c: AdapterCfg): Adapter {
     case "sim": return new SimAdapter({ id: c.id });
     case "host": return new HostAdapter({ id: c.id, name: str("name"), path: str("path") });
     case "docker": return new DockerAdapter({ id: c.id, socketPath: str("socketPath") });
+    case "unifi": {
+      const caFile = str("caFile");
+      return new UnifiAdapter({
+        id: c.id, baseUrl: str("baseUrl") ?? "", apiKey: str("apiKey") ?? "", site: str("site"), basePath: str("basePath"),
+        ca: caFile ? readFileSync(resolve(findRoot(process.cwd()), caFile), "utf8") : undefined,
+        insecureTls: c.insecureTls === true,
+      });
+    }
     default: throw new Error(`adapter "${c.id}": unknown kind "${c.kind}"`);
   }
 }

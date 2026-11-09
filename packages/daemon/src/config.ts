@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
+import { join, resolve as resolvePath } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 import { Rule } from "@sector-001/core";
+import { findRoot } from "./paths.js";
 
 const Adapter = z.object({ id: z.string().min(1), kind: z.string().min(1), intervalMs: z.number().int().min(500).default(5000) }).catchall(z.unknown());
 
@@ -41,12 +43,19 @@ export function loadConfig(path: string, env: NodeJS.ProcessEnv): Config {
   return parseConfig(readFileSync(path, "utf8"), env);
 }
 
-/** Explicit SECTOR_CONFIG must exist; only the implicit default path may fall back to demo defaults. */
-export function resolveConfig(env: NodeJS.ProcessEnv, exists: (p: string) => boolean = existsSync): Config {
+export function configPath(env: NodeJS.ProcessEnv, exists: (p: string) => boolean = existsSync, cwd = process.cwd()): string | undefined {
   const explicit = env.SECTOR_CONFIG;
   if (explicit) {
-    if (!exists(explicit)) throw new Error(`SECTOR_CONFIG points to ${explicit} but that file was not found`);
-    return loadConfig(explicit, env);
+    const p = resolvePath(findRoot(cwd, exists), explicit);
+    if (!exists(p)) throw new Error(`SECTOR_CONFIG points to ${explicit} but that file was not found`);
+    return p;
   }
-  return exists("config/config.yaml") ? loadConfig("config/config.yaml", env) : parseConfig("", env);
+  const def = join(findRoot(cwd, exists), "config", "config.yaml");
+  return exists(def) ? def : undefined;
+}
+
+/** Explicit SECTOR_CONFIG must exist; only the implicit default path may fall back to demo defaults. */
+export function resolveConfig(env: NodeJS.ProcessEnv, exists: (p: string) => boolean = existsSync, cwd = process.cwd()): Config {
+  const p = configPath(env, exists, cwd);
+  return p ? loadConfig(p, env) : parseConfig("", env);
 }

@@ -5,7 +5,10 @@ export interface DoctorResult { id: string; kind: string; ok: boolean; metrics: 
 /** Strip anything that looks like a secret or URL credential from an error before it is shown. */
 export function redact(msg: string): string {
   return msg
-    .replace(/(token|key|secret|password|authorization|bearer)[=:\s]+\S+/gi, "$1=[redacted]")
+    // "Authorization: Bearer xyz", "Authorization: Basic xyz": redact the whole credential, scheme included
+    .replace(/(authorization|proxy-authorization)\s*[=:]\s*(?:bearer|basic|token)?\s*\S+/gi, "$1=[redacted]")
+    .replace(/\b(bearer)\s+\S+/gi, "$1 [redacted]")
+    .replace(/((?:x-)?api[-_]?key|token|secret|password|passwd|cookie)\s*[=:]\s*\S+/gi, "$1=[redacted]")
     .replace(/\/\/[^\s/@]+:[^\s/@]+@/g, "//[redacted]@")
     .slice(0, 200);
 }

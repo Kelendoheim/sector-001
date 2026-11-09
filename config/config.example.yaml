@@ -8,4 +8,7 @@ adapters:
   # - { id: sim, kind: sim, intervalMs: 2000 }                         # simulated fleet, no hardware
   - { id: server, kind: host, name: homeserver, intervalMs: 3000 }     # this machine, read from /proc (Linux)
   # - { id: docker, kind: docker, socketPath: /var/run/docker.sock }   # Docker. For Podman use /run/podman/podman.sock (systemctl enable --now podman.socket)
+  # UniFi Network (official local API, read-only). Create the key in UniFi Network > Settings > Integrations.
+  # Then pin the console certificate once:  pnpm run pin-cert 192.168.1.1   (compare the printed fingerprint with your console)
+  # - { id: unifi, kind: unifi, baseUrl: "https://192.168.1.1", apiKey: "${UNIFI_API_KEY}", caFile: config/192.168.1.1.pem, site: Default, intervalMs: 10000 }
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts

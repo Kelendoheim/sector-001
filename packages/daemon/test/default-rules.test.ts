@@ -30,4 +30,12 @@ describe("default rule pack", () => {
     const out = e.evaluate({ source: "docker", metric: "docker.container.web.state", value: "gone", at: 2 });
     expect(out.map((a) => a.state)).toEqual(["resolved"]);
   });
+
+  it("a UniFi device that stays offline raises a warning after 30s, and clears when it returns", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    const ev = (value: string, at: number) => e.evaluate({ source: "unifi", metric: "unifi.device.Garage-AP.state", value, at });
+    expect(ev("down", 0)).toEqual([]);
+    expect(ev("down", 31_000).map((a) => a.ruleId)).toEqual(["unifi-device-down"]);
+    expect(ev("up", 40_000).map((a) => a.state)).toEqual(["resolved"]);
+  });
 });

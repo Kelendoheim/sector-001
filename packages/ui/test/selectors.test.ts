@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Reading } from "@sector-001/core";
-import { initialState, reduce, selectNodes, selectContainers, selectAdapters } from "../src/lib/store.js";
+import { initialState, reduce, selectNodes, selectContainers, selectAdapters, selectNetwork } from "../src/lib/store.js";
 
 const rd = (source: string, metric: string, value: number | string | boolean): Reading => ({ source, metric, value, at: 1 });
 const feed = (rs: Reading[]) => rs.reduce((s, r) => reduce(s, { type: "reading", reading: r }), initialState);
@@ -27,5 +27,22 @@ describe("selectors for real hosts", () => {
   it("selectContainers hides containers reported as gone", () => {
     const s = feed([rd("d", "docker.container.web.state", "up"), rd("d", "docker.container.canary.state", "gone")]);
     expect(selectContainers(s).map((c) => c.name)).toEqual(["web"]);
+  });
+
+  it("selectNetwork gathers UniFi devices, hides gone ones, and summarizes clients", () => {
+    const s = feed([
+      rd("unifi", "unifi.device.Gateway-Main.state", "up"), rd("unifi", "unifi.device.Gateway-Main.cpu.used_pct", 12), rd("unifi", "unifi.device.Gateway-Main.uplink.rx_mbps", 8),
+      rd("unifi", "unifi.device.Garage-AP.state", "down"), rd("unifi", "unifi.device.Old.state", "gone"),
+      rd("unifi", "unifi.clients.total", 6), rd("unifi", "unifi.clients.wired", 3), rd("unifi", "unifi.clients.wireless", 3), rd("unifi", "unifi.clients.guest", 1),
+      rd("unifi", "unifi.devices.updatable", 2), rd("unifi", "unifi.controller.version", "10.6.109"),
+    ]);
+    const n = selectNetwork(s);
+    expect(n.devices.map((d) => d.name)).toEqual(["Garage-AP", "Gateway-Main"]);
+    expect(n.devices[1]).toMatchObject({ state: "up", cpu: 12, rx: 8 });
+    expect(n.clients).toMatchObject({ total: 6, wired: 3, wireless: 3, guest: 1 });
+    expect(n.updatable).toBe(2); expect(n.version).toBe("10.6.109");
+  });
+  it("selectNetwork is empty without UniFi data", () => {
+    expect(selectNetwork(feed([rd("d", "x", 1)])).devices).toEqual([]);
   });
 });

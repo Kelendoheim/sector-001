@@ -4,7 +4,7 @@ import { Readout } from "./components/Readout.js";
 import { Sparkline } from "./components/Sparkline.js";
 import { AlertBanner } from "./components/AlertBanner.js";
 import { AlertLog } from "./components/AlertLog.js";
-import { selectAdapters, selectContainers, selectNodes, type State } from "./lib/store.js";
+import { selectAdapters, selectContainers, selectNetwork, selectNodes, type State } from "./lib/store.js";
 import { useStream } from "./lib/useStream.js";
 
 const num = (s: State, source: string, metric: string) => {
@@ -19,6 +19,7 @@ export function Dashboard({ state }: { state: State }) {
   const nodes = selectNodes(state);
   const containers = selectContainers(state);
   const adapters = selectAdapters(state);
+  const net = selectNetwork(state);
   const hasNet = [...state.readings.values()].some((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."));
   const active = [...state.active.values()];
   const src = [...state.readings.values()].find((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."))?.source ?? "sim";
@@ -71,6 +72,32 @@ export function Dashboard({ state }: { state: State }) {
                 <li key={`${c.source}|${c.name}`} data-state={c.state}><span className="chips__name">{c.name}</span><span className="chips__state">{c.state}</span></li>
               ))}
             </ul>
+          </section>
+        ) : null}
+        {net.devices.length > 0 || net.clients.total !== undefined ? (
+          <section aria-labelledby="gear-h">
+            <h2 id="gear-h">Network gear</h2>
+            <div className="grid">
+              {net.devices.map((d) => (
+                <article className="panel" key={d.name} data-down={d.state !== "up" || undefined}>
+                  <h3>{d.name}</h3>
+                  <Readout label="Status" value={d.state === "up" ? "online" : "offline"} />
+                  {d.cpu !== undefined ? <Readout label="CPU" value={d.cpu} unit="%" /> : null}
+                  {d.rx !== undefined ? <Readout label="Down" value={d.rx} unit="Mbps" /> : null}
+                  {d.tx !== undefined ? <Readout label="Up" value={d.tx} unit="Mbps" /> : null}
+                </article>
+              ))}
+              {net.clients.total !== undefined ? (
+                <article className="panel">
+                  <h3>Clients</h3>
+                  <Readout label="Clients" value={net.clients.total} />
+                  <Readout label="Wired" value={net.clients.wired} />
+                  <Readout label="Wireless" value={net.clients.wireless} />
+                  {net.clients.guest ? <Readout label="Guest" value={net.clients.guest} /> : null}
+                  {net.updatable ? <Readout label="Updates" value={net.updatable} unit="available" /> : null}
+                </article>
+              ) : null}
+            </div>
           </section>
         ) : null}
         {adapters.length > 0 ? (

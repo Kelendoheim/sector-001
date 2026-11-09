@@ -14,6 +14,7 @@
     "build": "pnpm -r build",
     "dev:daemon": "pnpm --filter @sector-001/daemon dev",
     "dev:ui": "pnpm --filter @sector-001/ui dev",
-    "doctor": "pnpm --filter @sector-001/daemon bridge doctor"
+    "doctor": "pnpm --filter @sector-001/daemon bridge doctor",
+    "pin-cert": "pnpm --filter @sector-001/daemon bridge pin-cert"
   }
 }

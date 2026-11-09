@@ -1,10 +1,12 @@
 import { resolveConfig } from "./config.js";
+import { findRoot, loadDotEnv } from "./paths.js";
 import { RulesEngine } from "./rules.js";
 import { Hub, buildServer } from "./server.js";
 import { buildAdapters } from "./registry.js";
 import { DEFAULT_RULES } from "./default-rules.js";
 
 async function main() {
+  loadDotEnv(findRoot(process.cwd()), process.env);
   const cfg = resolveConfig(process.env);
   const rules = cfg.rules.length ? cfg.rules : DEFAULT_RULES;
   const hub = new Hub({ mode: cfg.mode, token: cfg.server.token, engine: new RulesEngine(rules) });
