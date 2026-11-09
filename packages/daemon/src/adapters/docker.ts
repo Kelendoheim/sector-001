@@ -30,6 +30,7 @@ export class DockerAdapter implements Adapter {
   private readonly socketPath: string;
   private readonly now: () => number;
   private readonly timeoutMs: number;
+  private known = new Set<string>();
   constructor(o: DockerOptions) {
     this.id = o.id; this.socketPath = o.socketPath ?? "/var/run/docker.sock"; this.now = o.now ?? Date.now; this.timeoutMs = o.timeoutMs ?? 4000;
   }
@@ -38,13 +39,18 @@ export class DockerAdapter implements Adapter {
     const list = (await getJson(this.socketPath, "/containers/json?all=1", this.timeoutMs)) as Ctr[];
     if (!Array.isArray(list)) throw new Error("unexpected container list shape");
     const out: Reading[] = []; let running = 0;
+    const seen = new Set<string>();
     for (const c of list) {
       const name = normalizeName(c.Names?.[0] ?? "unknown");
       const unhealthy = /\(unhealthy\)/.test(c.Status ?? "");
       const up = c.State === "running" && !unhealthy;
+      seen.add(name);
       if (c.State === "running") running++;
       out.push({ source: this.id, metric: `docker.container.${name}.state`, value: up ? "up" : "down", at });
     }
+    // A removed container vanishes from the list; say so once so the UI and alerts do not keep its last state forever.
+    for (const name of this.known) if (!seen.has(name)) out.push({ source: this.id, metric: `docker.container.${name}.state`, value: "gone", at });
+    this.known = seen;
     out.push({ source: this.id, metric: "docker.containers.running", value: running, at });
     out.push({ source: this.id, metric: "docker.containers.total", value: list.length, at });
     return out;

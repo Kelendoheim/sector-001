@@ -8,12 +8,14 @@ import { DockerAdapter, normalizeName } from "../src/adapters/docker.js";
 let srv: http.Server | undefined; let dir = "";
 afterEach(() => { srv?.close(); srv = undefined; if (dir) rmSync(dir, { recursive: true, force: true }); dir = ""; });
 
+let current: unknown = [];
 function fake(body: unknown, status = 200): Promise<string> {
+  current = body;
   dir = mkdtempSync(join(tmpdir(), "s001-"));
   const sock = join(dir, "d.sock");
   srv = http.createServer((req, res) => {
     res.writeHead(status, { "content-type": "application/json" });
-    res.end(req.url?.startsWith("/containers/json") ? JSON.stringify(body) : "{}");
+    res.end(req.url?.startsWith("/containers/json") ? JSON.stringify(current) : "{}");
   });
   return new Promise((r) => srv!.listen(sock, () => r(sock)));
 }
@@ -45,5 +47,17 @@ describe("DockerAdapter", () => {
   });
   it("throws when the socket does not exist", async () => {
     await expect(new DockerAdapter({ id: "docker", socketPath: "/nonexistent/x.sock" }).poll()).rejects.toThrow();
+  });
+
+  it("a container that disappears is reported once as gone, then no longer emitted", async () => {
+    const sock = await fake([{ Names: ["/web"], State: "running", Status: "Up" }, { Names: ["/canary"], State: "running", Status: "Up" }]);
+    const a = new DockerAdapter({ id: "docker", socketPath: sock });
+    await a.poll();
+    current = [{ Names: ["/web"], State: "running", Status: "Up" }];
+    const second = Object.fromEntries((await a.poll()).map((r) => [r.metric, r.value]));
+    expect(second["docker.container.canary.state"]).toBe("gone");
+    expect(second["docker.container.web.state"]).toBe("up");
+    const third = Object.fromEntries((await a.poll()).map((r) => [r.metric, r.value]));
+    expect(third["docker.container.canary.state"]).toBeUndefined();
   });
 });

@@ -23,4 +23,9 @@ describe("selectors for real hosts", () => {
   it("adapter.up booleans are not charted", () => {
     expect(feed([rd("home", "adapter.up", true)]).history.size).toBe(0);
   });
+
+  it("selectContainers hides containers reported as gone", () => {
+    const s = feed([rd("d", "docker.container.web.state", "up"), rd("d", "docker.container.canary.state", "gone")]);
+    expect(selectContainers(s).map((c) => c.name)).toEqual(["web"]);
+  });
 });

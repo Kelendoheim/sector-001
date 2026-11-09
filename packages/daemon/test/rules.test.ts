@@ -87,4 +87,11 @@ describe("RulesEngine", () => {
     const out = e.evaluate(r(40, 1));
     expect(out[0]!.message).toBe("All clear: node2.memory.used_pct at 40%");
   });
+
+  it("resolved events describe the current value, not the firing condition", () => {
+    const e = new RulesEngine([rule({ plain: "{source} {metric} is {value}{unit}, above 90%" })]);
+    e.evaluate(r(95, 0));
+    const out = e.evaluate(r(40, 1));
+    expect(out[0]!.plain).toBe("sim node2.memory.used_pct is now 40% (was firing)");
+  });
 });

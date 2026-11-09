@@ -67,7 +67,8 @@ export class RulesEngine {
   }
 
   private event(rule: Rule, r: Reading, state: "firing" | "resolved"): AlertEvent {
-    const plain = rule.plain ? render(rule.plain, r)
+    const plain = state === "resolved" ? `${r.source} ${r.metric} is now ${r.value}${r.unit ?? ""} (was firing)`
+      : rule.plain ? render(rule.plain, r)
       : `${r.source} ${r.metric} = ${r.value}${r.unit ?? ""} (${state})`;
     return {
       id: `${rule.id}-${++this.seq}`, ruleId: rule.id, severity: rule.severity, state,

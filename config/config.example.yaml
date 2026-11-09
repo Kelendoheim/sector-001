@@ -7,5 +7,5 @@ server:
 adapters:
   # - { id: sim, kind: sim, intervalMs: 2000 }                         # simulated fleet, no hardware
   - { id: server, kind: host, name: homeserver, intervalMs: 3000 }     # this machine, read from /proc (Linux)
-  # - { id: docker, kind: docker, socketPath: /var/run/docker.sock }   # Docker, or Podman's compatible socket
+  # - { id: docker, kind: docker, socketPath: /var/run/docker.sock }   # Docker. For Podman use /run/podman/podman.sock (systemctl enable --now podman.socket)
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts

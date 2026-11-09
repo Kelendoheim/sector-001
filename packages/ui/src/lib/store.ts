@@ -57,7 +57,7 @@ export function selectContainers(s: State): ContainerView[] {
   const out: ContainerView[] = [];
   for (const r of s.readings.values()) {
     const m = /^docker\.container\.(.+)\.state$/.exec(r.metric);
-    if (m) out.push({ name: m[1]!, source: r.source, state: String(r.value) });
+    if (m && r.value !== "gone") out.push({ name: m[1]!, source: r.source, state: String(r.value) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }

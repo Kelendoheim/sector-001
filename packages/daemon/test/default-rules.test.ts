@@ -23,4 +23,11 @@ describe("default rule pack", () => {
     expect(e.evaluate({ source: "home", metric: "homeserver.disk.used_pct", value: 50, at: 1 })).toEqual([]);
     expect(e.evaluate({ source: "home", metric: "adapter.up", value: true, at: 1 })).toEqual([]);
   });
+
+  it("a container that is removed resolves its alert instead of staying down forever", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    e.evaluate({ source: "docker", metric: "docker.container.web.state", value: "down", at: 1 });
+    const out = e.evaluate({ source: "docker", metric: "docker.container.web.state", value: "gone", at: 2 });
+    expect(out.map((a) => a.state)).toEqual(["resolved"]);
+  });
 });
