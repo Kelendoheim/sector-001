@@ -1,4 +1,4 @@
-# LCARS Bridge — design (draft, Nov 9 2026)
+# <NAME TBD> — design (rev 2, Nov 9 2026)
 
 A self-hosted telemetry and automation dashboard for a home network and server lab,
 with an LCARS-inspired interface. Fan project; not affiliated with or endorsed by
@@ -49,3 +49,22 @@ smoke + axe accessibility check on the UI, GitHub Actions CI, one-command `docke
 ## Milestones
 M1 skeleton + sim adapter + WebSocket stream + 3 UI components + CI.   M2 host/Docker metrics + alert engine + trek pack.
 M3 UniFi + Hue.   M4 Rain Bird, Pi-hole, Proxmox.   M5 commands (Hue/TV) with confirm + audit log.   M6 polish, README, demo GIF, docs.
+
+## Rev 2 changes (Dane, Nov 9)
+- Ready for real devices and real keys from day one; publishable on GitHub from day one. Same code path for demo and real mode.
+- Original LCARS-inspired look, own name; no Trek trademarks in name, assets or fonts (use an open-licensed condensed sans).
+
+### Real-data readiness
+- config/config.example.yaml (committed, fake values) and config/config.yaml (gitignored). Secrets are referenced as ${ENV_NAME} and loaded from .env (gitignored) or the process environment. Config validated by zod at startup with errors that name the field, never print the secret.
+- `bridge doctor`: checks each configured adapter (reachable, authenticated, capabilities found, read-only vs command-enabled) and prints a redacted report. This is also the test harness when you add a key.
+- `bridge record <adapter>`: captures one real poll to a fixture with IPs, MACs, serials, SSIDs, names and tokens scrubbed by a rule list. Fixtures feed the unit tests, so tests use real response shapes but contain no private data.
+- Per-adapter timeouts, backoff, and a circuit breaker so a dead cloud API never stalls the dashboard.
+- History in SQLite under a gitignored data/ directory; retention configurable.
+
+### Publishable from day one
+- MIT license, README with a demo-mode quickstart, SECURITY.md, .env.example.
+- CI: typecheck, lint, vitest, Playwright + axe on the UI in demo mode, build, and gitleaks secret scan on every push.
+- Pre-commit hook (gitleaks) installed by a setup script; .gitignore covers config, .env, data/, captures/.
+- Git history stays clean: no real config ever committed, so no history rewrite needed later.
+- Screenshots and GIFs are made only in demo mode.
+- Discloses AI-assisted development in the README, like Poison.
