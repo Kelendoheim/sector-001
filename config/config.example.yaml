@@ -5,5 +5,7 @@ server:
   port: 8001
   token: ${SECTOR_TOKEN}   # required in live mode, 16+ characters
 adapters:
-  - { id: sim, kind: sim, intervalMs: 2000 }
+  # - { id: sim, kind: sim, intervalMs: 2000 }                         # simulated fleet, no hardware
+  - { id: server, kind: host, name: homeserver, intervalMs: 3000 }     # this machine, read from /proc (Linux)
+  # - { id: docker, kind: docker, socketPath: /var/run/docker.sock }   # Docker, or Podman's compatible socket
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts

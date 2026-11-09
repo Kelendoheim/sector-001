@@ -47,3 +47,29 @@ describe("Dashboard", () => {
     }
   });
 });
+
+describe("Dashboard with real-host data", () => {
+  it("shows containers and integrations, with states announced as text", () => {
+    let s = reduce(initialState, { type: "connection", connected: true });
+    for (const r of [rd("homeserver.cpu.used_pct", 10), rd("homeserver.memory.used_pct", 40), rd("homeserver.disk.used_pct", 50), { source: "docker", metric: "docker.container.web.state", value: "up", at: 1 } as Reading, { source: "docker", metric: "adapter.up", value: false, at: 1 } as Reading])
+      s = reduce(s, { type: "reading", reading: r });
+    render(<Dashboard state={s} />);
+    expect(screen.getByRole("heading", { name: "Containers" })).toBeInTheDocument();
+    expect(screen.getByText("web")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Integrations" })).toBeInTheDocument();
+    expect(screen.getByText("offline")).toBeInTheDocument();
+    expect(screen.getByText("Homeserver")).toBeInTheDocument();
+  });
+  it("hides the Network section when no network metrics exist", () => {
+    let s = reduce(initialState, { type: "reading", reading: rd("homeserver.cpu.used_pct", 10) });
+    s = reduce(s, { type: "connection", connected: true });
+    render(<Dashboard state={s} />);
+    expect(screen.queryByRole("heading", { name: "Network" })).toBeNull();
+  });
+  it("does not show a Container line for hosts that report none", () => {
+    let s = reduce(initialState, { type: "reading", reading: rd("homeserver.cpu.used_pct", 10) });
+    s = reduce(s, { type: "connection", connected: true });
+    render(<Dashboard state={s} />);
+    expect(screen.queryByText("Container")).toBeNull();
+  });
+});

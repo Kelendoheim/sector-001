@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { Rule } from "@sector-001/core";
+import { DEFAULT_RULES } from "../src/default-rules.js";
+import { RulesEngine } from "../src/rules.js";
+
+describe("default rule pack", () => {
+  it("every rule is schema-valid with unique ids and plain text", () => {
+    for (const r of DEFAULT_RULES) expect(() => Rule.parse(r)).not.toThrow();
+    expect(new Set(DEFAULT_RULES.map((r) => r.id)).size).toBe(DEFAULT_RULES.length);
+    expect(DEFAULT_RULES.every((r) => r.plain)).toBe(true);
+  });
+  it("fires on a real host's memory, disk and a down adapter, and on a down container", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    const fire = (source: string, metric: string, value: number | string | boolean) => e.evaluate({ source, metric, value, at: 1 }).filter((a) => a.state === "firing").map((a) => a.ruleId);
+    expect(fire("home", "homeserver.memory.used_pct", 95)).toContain("mem-high");
+    expect(fire("home", "homeserver.disk.used_pct", 95)).toContain("disk-high");
+    expect(fire("docker", "adapter.up", false)).toEqual([]);          // needs to persist 15s first
+    expect(e.evaluate({ source: "docker", metric: "adapter.up", value: false, at: 16_000 }).map((a) => a.ruleId)).toContain("adapter-down");
+    expect(fire("docker", "docker.container.web.state", "down")).toContain("ctr-down");
+  });
+  it("does not fire for healthy values", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    expect(e.evaluate({ source: "home", metric: "homeserver.disk.used_pct", value: 50, at: 1 })).toEqual([]);
+    expect(e.evaluate({ source: "home", metric: "adapter.up", value: true, at: 1 })).toEqual([]);
+  });
+});

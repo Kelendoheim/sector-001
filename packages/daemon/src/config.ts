@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { z } from "zod";
 import { Rule } from "@sector-001/core";
@@ -39,4 +39,14 @@ export function parseConfig(raw: string, env: NodeJS.ProcessEnv): Config {
 
 export function loadConfig(path: string, env: NodeJS.ProcessEnv): Config {
   return parseConfig(readFileSync(path, "utf8"), env);
+}
+
+/** Explicit SECTOR_CONFIG must exist; only the implicit default path may fall back to demo defaults. */
+export function resolveConfig(env: NodeJS.ProcessEnv, exists: (p: string) => boolean = existsSync): Config {
+  const explicit = env.SECTOR_CONFIG;
+  if (explicit) {
+    if (!exists(explicit)) throw new Error(`SECTOR_CONFIG points to ${explicit} but that file was not found`);
+    return loadConfig(explicit, env);
+  }
+  return exists("config/config.yaml") ? loadConfig("config/config.yaml", env) : parseConfig("", env);
 }

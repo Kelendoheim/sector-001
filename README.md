@@ -5,7 +5,7 @@ A self-hosted telemetry and automation dashboard for a home network and server l
 Fan project. Not affiliated with, or endorsed by, Paramount or CBS. No Star Trek assets, fonts or trademarks are used; the visual style is original CSS.
 
 ## Status
-Milestone 1 complete: daemon (rules engine with hysteresis, simulated fleet, token-authed HTTP + WebSocket) and a React interface with a small LCARS-inspired component set. Real-device adapters start at milestone 2. See `docs/DESIGN.md`.
+Milestones 1 and 2 complete: daemon (rules engine with hysteresis, simulated fleet, token-authed HTTP + WebSocket) and a React interface with a small LCARS-inspired component set. Adapters so far: simulated fleet, Linux host (CPU, memory, disk, load from /proc), and Docker/Podman containers over the engine socket, each wrapped in a timeout and circuit breaker. UniFi and Hue are next. See `docs/DESIGN.md`.
 
 ## Try it (demo mode, no hardware)
     pnpm install
@@ -14,6 +14,9 @@ Milestone 1 complete: daemon (rules engine with hysteresis, simulated fleet, tok
     pnpm test
 
 Demo mode simulates three nodes. Node 2 slowly leaks memory so you can watch an alert fire after about 100 seconds.
+
+## Check your setup
+    pnpm run doctor        # polls each configured adapter once; prints OK or FAIL with a redacted reason
 
 ## Real devices
 Copy `config/config.example.yaml` to `config/config.yaml` and `.env.example` to `.env`. Secrets are referenced as `${ENV_NAME}` and never committed. Live mode requires a token, binds to loopback only, and is read-only unless a command is explicitly enabled per adapter. Adapters are planned in the order listed in the design doc.

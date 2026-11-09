@@ -50,12 +50,31 @@ export function reduce(s: State, a: Action): State {
   }
 }
 
+export interface ContainerView { name: string; source: string; state: string }
+export interface AdapterView { id: string; up: boolean }
+
+export function selectContainers(s: State): ContainerView[] {
+  const out: ContainerView[] = [];
+  for (const r of s.readings.values()) {
+    const m = /^docker\.container\.(.+)\.state$/.exec(r.metric);
+    if (m) out.push({ name: m[1]!, source: r.source, state: String(r.value) });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function selectAdapters(s: State): AdapterView[] {
+  const out: AdapterView[] = [];
+  for (const r of s.readings.values()) if (r.metric === "adapter.up") out.push({ id: r.source, up: r.value === true });
+  return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+
 export interface NodeView { id: string; cpu?: number; memory?: number; disk?: number; container?: string; sources: string[] }
 
 export function selectNodes(s: State): NodeView[] {
   const by = new Map<string, NodeView>();
   for (const r of s.readings.values()) {
-    const m = /^(node\d+)\.(cpu|memory|disk|container)\.(?:used_pct|state)$/.exec(r.metric);
+    const m = /^([A-Za-z][\w-]*)\.(cpu|memory|disk|container)\.(?:used_pct|state)$/.exec(r.metric);
+    if (m?.[1] === "docker") continue;
     if (!m) continue;
     const id = m[1]!; const v = by.get(id) ?? { id, sources: [] };
     if (!v.sources.includes(r.source)) v.sources.push(r.source);

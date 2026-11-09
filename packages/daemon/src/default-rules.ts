@@ -7,6 +7,12 @@ export const DEFAULT_RULES: Rule[] = [
     plain: "{source} {metric} is {value}{unit}, above 90%" },
   { id: "cpu-high", metric: "*.cpu.used_pct", when: { op: ">", value: 85 }, clearWhen: { op: "<", value: 75 }, forMs: 10000, severity: "warning",
     message: "Engines running hot: {metric} at {value}{unit}", plain: "{source} {metric} is {value}{unit}, above 85% for 10s" },
-  { id: "ctr-down", metric: "*.container.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",
+  { id: "disk-high", metric: "*.disk.used_pct", when: { op: ">", value: 90 }, clearWhen: { op: "<", value: 85 }, forMs: 0, severity: "warning",
+    message: "Cargo bay nearly full: {metric} at {value}{unit}", plain: "{source} {metric} is {value}{unit}, above 90%" },
+  { id: "adapter-down", metric: "adapter.up", when: { op: "==", value: false }, forMs: 15000, severity: "warning",
+    message: "Sensor array offline: {source}", plain: "Integration {source} has failed its checks for 15s" },
+  { id: "node-ctr-down", metric: "*.container.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",
+    message: "Life support offline: {metric}", plain: "{source} {metric} reports down" },
+  { id: "ctr-down", metric: "docker.container.*.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",
     message: "Life support offline: {metric}", plain: "{source} {metric} reports down" },
 ];
