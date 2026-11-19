@@ -21,4 +21,7 @@ adapters:
   # NOT yet tested on real hardware; verified only against a fake LNK server. Run `pnpm run bridge doctor` on the LAN first.
   # host is the module's LAN address (give it a DHCP reservation). password is the LNK app password, from .env only.
   # - { id: rainbird, kind: rainbird, host: "192.168.1.50", password: "${RAINBIRD_PASSWORD}", intervalMs: 30000 }
+  # MEATER probe (official cloud API, BETA, read-only). Use your MEATER app login; put MEATER_EMAIL and MEATER_PASSWORD in .env.
+  # Probes only appear while the app/Block is connected and a cook is running; no probe is normal. Poll slowly (API asks for <= 2 requests/min).
+  # - { id: meater, kind: meater, email: "${MEATER_EMAIL}", password: "${MEATER_PASSWORD}", intervalMs: 30000 }   # optional: baseUrl (tests only)
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts

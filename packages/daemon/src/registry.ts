@@ -7,6 +7,7 @@ import { UnifiAdapter } from "./adapters/unifi.js";
 import { SamsungTvAdapter } from "./adapters/samsung-tv.js";
 import { CastAdapter, type CastDevice } from "./adapters/cast.js";
 import { RainbirdAdapter } from "./adapters/rainbird.js";
+import { MeaterAdapter } from "./adapters/meater.js";
 import { GuardedAdapter } from "./adapters/breaker.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -35,6 +36,7 @@ export function createAdapter(c: AdapterCfg): Adapter {
       return new CastAdapter({ id: c.id, devices: c.devices as CastDevice[] });
     }
     case "rainbird": return new RainbirdAdapter({ id: c.id, host: str("host") ?? "", password: str("password") ?? "" });
+    case "meater": return new MeaterAdapter({ id: c.id, email: str("email") ?? "", password: str("password") ?? "", baseUrl: str("baseUrl") });
     default: throw new Error(`adapter "${c.id}": unknown kind "${c.kind}"`);
   }
 }

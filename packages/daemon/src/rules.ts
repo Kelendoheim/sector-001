@@ -28,7 +28,8 @@ export function metricMatches(pattern: string, metric: string): boolean {
 function render(tpl: string, r: Reading): string {
   return tpl
     .replaceAll("{source}", r.source).replaceAll("{metric}", r.metric)
-    .replaceAll("{value}", String(r.value)).replaceAll("{unit}", r.unit ?? "");
+    .replaceAll("{value}", String(r.value)).replaceAll("{unit}", r.unit ?? "")
+    .replace(/\{tag\.([A-Za-z0-9_]+)\}/g, (_m, k: string) => r.tags?.[k] ?? "?");
 }
 
 interface Track { since: number | null; firing: boolean }

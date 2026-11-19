@@ -4,13 +4,16 @@ import { Readout } from "./components/Readout.js";
 import { Sparkline } from "./components/Sparkline.js";
 import { AlertBanner } from "./components/AlertBanner.js";
 import { AlertLog } from "./components/AlertLog.js";
-import { selectAdapters, selectContainers, selectIrrigation, selectMedia, selectNetwork, selectNodes, type State } from "./lib/store.js";
+import { selectAdapters, selectContainers, selectCooks, selectIrrigation, selectMedia, selectNetwork, selectNodes, type State } from "./lib/store.js";
 import { useStream } from "./lib/useStream.js";
 
 const num = (s: State, source: string, metric: string) => {
   const v = s.readings.get(`${source}|${metric}`)?.value;
   return typeof v === "number" ? v : undefined;
 };
+
+const toF = (c: number) => Math.round((c * 9 / 5 + 32) * 10) / 10;
+const clock = (sec: number) => { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m`; };
 
 /** "node2" -> "Node 2"; any other host name is capitalized as given. */
 const label = (id: string) => { const m = /^node(\d+)$/.exec(id); return m ? `Node ${m[1]}` : id.charAt(0).toUpperCase() + id.slice(1); };
@@ -22,6 +25,7 @@ export function Dashboard({ state }: { state: State }) {
   const net = selectNetwork(state);
   const media = selectMedia(state);
   const irr = selectIrrigation(state);
+  const cooks = selectCooks(state);
   const hasNet = [...state.readings.values()].some((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."));
   const active = [...state.active.values()];
   const src = [...state.readings.values()].find((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."))?.source ?? "sim";
@@ -142,6 +146,25 @@ export function Dashboard({ state }: { state: State }) {
                 ))}
               </ul>
             ) : null}
+          </section>
+        ) : null}
+        {cooks.length > 0 ? (
+          <section aria-labelledby="cook-h">
+            <h2 id="cook-h">Cook</h2>
+            <div className="grid">
+              {cooks.map((c) => (
+                <article className="panel panel--cook" key={`${c.source}|${c.n}`} data-reached={c.reached || undefined}>
+                  <h3>Probe {c.n}</h3>
+                  <div className="cook__big"><Readout label="Internal" value={c.internal} unit="°C" /></div>
+                  {c.internal !== undefined ? <p className="muted cook__f">{toF(c.internal)} °F{c.target !== undefined ? ` of ${toF(c.target)} °F target` : ""}</p> : null}
+                  <Bar label={`Probe ${c.n} progress to target`} value={c.progress} warnAt={90} critAt={100} />
+                  {c.target !== undefined ? <Readout label="Target" value={c.target} unit="°C" /> : null}
+                  {c.ambient !== undefined ? <Readout label="Ambient" value={c.ambient} unit="°C" /> : null}
+                  <Readout label="State" value={c.reached ? "target reached" : c.state} />
+                  {c.remaining !== undefined ? <Readout label="Remaining" value={clock(c.remaining)} /> : null}
+                </article>
+              ))}
+            </div>
           </section>
         ) : null}
         {adapters.length > 0 ? (

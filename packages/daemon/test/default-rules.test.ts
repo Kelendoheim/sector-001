@@ -87,4 +87,15 @@ describe("default rule pack", () => {
   it("no default rule can start irrigation (no action hooks)", () => {
     expect(JSON.stringify(DEFAULT_RULES)).not.toMatch(/irrigat(e|ion) (start|on)|"action"/);
   });
+  it("MEATER target reached fires once with the real numbers, then resolves when the probe is gone", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    const rd = (value: boolean, at: number) => ({ source: "meater", metric: "meater.probe.1.target_reached", value, at, ...(value ? { tags: { internal_c: "90.5", target_c: "90" } } : {}) });
+    expect(e.evaluate(rd(false, 1))).toEqual([]);
+    const fired = e.evaluate(rd(true, 2));
+    expect(fired.map((a) => a.ruleId)).toEqual(["meater-target-reached"]);
+    expect(fired[0]!.plain).toContain("90.5\u00b0C"); expect(fired[0]!.plain).toContain("90\u00b0C target");
+    expect(fired[0]!.message).toContain("90.5");
+    expect(e.evaluate(rd(true, 3))).toEqual([]);                       // edge-triggered
+    expect(e.evaluate(rd(false, 4)).map((a) => a.state)).toEqual(["resolved"]);
+  });
 });

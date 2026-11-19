@@ -138,6 +138,24 @@ export function selectIrrigation(s: State): IrrigationView | undefined {
   v.zones.sort((a, b) => a.n - b.n);
   return any ? v : undefined;
 }
+export interface CookView { n: number; source: string; internal?: number; ambient?: number; target?: number; state: string; remaining?: number; progress?: number; reached: boolean }
+
+/** MEATER probes currently reported by the adapter. Empty when none is active (or all are gone). */
+export function selectCooks(s: State): CookView[] {
+  const by = new Map<number, CookView>();
+  for (const r of s.readings.values()) {
+    const m = /^meater\.probe\.(\d+)\.(internal_c|ambient_c|target_c|cook_state|remaining_s|target_reached)$/.exec(r.metric);
+    if (!m) continue;
+    const n = Number(m[1]); const c = by.get(n) ?? { n, source: r.source, state: "none", reached: false };
+    const num = typeof r.value === "number" ? r.value : undefined;
+    switch (m[2]) {
+      case "internal_c": c.internal = num; break; case "ambient_c": c.ambient = num; break; case "target_c": c.target = num; break;
+      case "remaining_s": c.remaining = num; break; case "cook_state": c.state = String(r.value); break; default: c.reached = r.value === true;
+    }
+    by.set(n, c);
+  }
+  return [...by.values()].filter((c) => c.state !== "gone").map((c) => ({ ...c, progress: c.internal !== undefined && c.target ? Math.max(0, Math.min(100, Math.round((c.internal / c.target) * 100))) : undefined })).sort((a, b) => a.n - b.n);
+}
 
 export interface NodeView { id: string; cpu?: number; memory?: number; disk?: number; container?: string; sources: string[] }
 

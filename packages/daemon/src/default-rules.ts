@@ -28,4 +28,7 @@ export const DEFAULT_RULES: Rule[] = [
     message: "Life support offline: {metric}", plain: "{source} {metric} reports down" },
   { id: "ctr-down", metric: "docker.container.*.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",
     message: "Life support offline: {metric}", plain: "{source} {metric} reports down" },
+  { id: "meater-target-reached", metric: "meater.probe.*.target_reached", when: { op: "==", value: true }, forMs: 0, severity: "info",
+    message: "Replicator ready: {metric} has reached its target ({tag.internal_c}\u00b0C of {tag.target_c}\u00b0C)",
+    plain: "MEATER probe internal temperature is {tag.internal_c}\u00b0C, at or above its {tag.target_c}\u00b0C target" },
 ];
