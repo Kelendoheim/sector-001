@@ -4,6 +4,8 @@ import { SimAdapter } from "./sim.js";
 import { HostAdapter } from "./adapters/host.js";
 import { DockerAdapter } from "./adapters/docker.js";
 import { UnifiAdapter } from "./adapters/unifi.js";
+import { SamsungTvAdapter } from "./adapters/samsung-tv.js";
+import { CastAdapter, type CastDevice } from "./adapters/cast.js";
 import { GuardedAdapter } from "./adapters/breaker.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -25,6 +27,11 @@ export function createAdapter(c: AdapterCfg): Adapter {
         ca: caFile ? readFileSync(resolve(findRoot(process.cwd()), caFile), "utf8") : undefined,
         insecureTls: c.insecureTls === true,
       });
+    }
+    case "samsung-tv": return new SamsungTvAdapter({ id: c.id, host: str("host") ?? "", port: typeof c.port === "number" ? c.port : undefined });
+    case "cast": {
+      if (!Array.isArray(c.devices)) throw new Error(`adapter "${c.id}": cast needs devices: [{ host, label }]`);
+      return new CastAdapter({ id: c.id, devices: c.devices as CastDevice[] });
     }
     default: throw new Error(`adapter "${c.id}": unknown kind "${c.kind}"`);
   }
