@@ -38,4 +38,26 @@ describe("default rule pack", () => {
     expect(ev("down", 31_000).map((a) => a.ruleId)).toEqual(["unifi-device-down"]);
     expect(ev("up", 40_000).map((a) => a.state)).toEqual(["resolved"]);
   });
+
+  it("a Cast device offline for 5 minutes raises a caution and resolves when it returns", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    const ev = (value: boolean, at: number) => e.evaluate({ source: "cast", metric: "cast.Living-room.online", value, at });
+    expect(ev(false, 0)).toEqual([]);
+    expect(ev(false, 200_000)).toEqual([]);
+    expect(ev(false, 301_000).map((a) => a.ruleId)).toEqual(["cast-offline"]);
+    expect(ev(true, 310_000).map((a) => a.state)).toEqual(["resolved"]);
+  });
+
+  it("a brief Cast blip never fires", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    e.evaluate({ source: "cast", metric: "cast.Den.online", value: false, at: 0 });
+    expect(e.evaluate({ source: "cast", metric: "cast.Den.online", value: true, at: 60_000 })).toEqual([]);
+  });
+
+  it("a TV unreachable for 30 minutes raises an info alert", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    const ev = (value: boolean, at: number) => e.evaluate({ source: "tv", metric: "tv.online", value, at });
+    expect(ev(false, 0)).toEqual([]);
+    expect(ev(false, 1_801_000).map((a) => a.ruleId)).toEqual(["tv-offline"]);
+  });
 });

@@ -11,4 +11,10 @@ adapters:
   # UniFi Network (official local API, read-only). Create the key in UniFi Network > Settings > Integrations.
   # Then pin the console certificate once:  pnpm run pin-cert 192.168.1.1   (compare the printed fingerprint with your console)
   # - { id: unifi, kind: unifi, baseUrl: "https://192.168.1.1", apiKey: "${UNIFI_API_KEY}", caFile: config/192.168.1.1.pem, site: Default, intervalMs: 10000 }
+  # Samsung TV (2016+ Tizen). Read-only: one GET of http://<host>:8001/api/v2/, no pairing. Emits online / power (on, standby, off).
+  # A TV in deep standby does not answer and reads as "off". Turn on Settings > General > Network > Expert Settings > Power On with Mobile for standby reporting.
+  # - { id: tv, kind: samsung-tv, host: 192.168.1.60, intervalMs: 15000 }
+  # Google Cast (Chromecast, Nest Hub). Read-only, static list; label is yours (only the label is shown, never the device name/IP/MAC).
+  # Polls http://<host>:8008/setup/eureka_info. Emits online and a generic type (chromecast | hub).
+  # - { id: cast, kind: cast, intervalMs: 15000, devices: [ { host: 192.168.1.50, label: Living room }, { host: 192.168.1.51, label: Kitchen } ] }
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts
