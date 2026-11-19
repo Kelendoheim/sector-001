@@ -6,6 +6,9 @@ import { AlertBanner } from "./components/AlertBanner.js";
 import { AlertLog } from "./components/AlertLog.js";
 import { selectAdapters, selectContainers, selectCooks, selectIrrigation, selectLitterRobot, selectMedia, selectNetwork, selectNodes, type State } from "./lib/store.js";
 import { HuePanel } from "./components/HuePanel.js";
+import { selectPihole, selectProxmox } from "./lib/infra.js";
+import { PiholePanel } from "./components/PiholePanel.js";
+import { ProxmoxPanel } from "./components/ProxmoxPanel.js";
 import { useStream } from "./lib/useStream.js";
 
 const num = (s: State, source: string, metric: string) => {
@@ -37,6 +40,7 @@ export function Dashboard({ state }: { state: State }) {
   const irr = selectIrrigation(state);
   const cooks = selectCooks(state);
   const litter = selectLitterRobot(state);
+  const pihole = selectPihole(state); const pve = selectProxmox(state);
   const hasNet = [...state.readings.values()].some((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."));
   const active = [...state.active.values()];
   const src = [...state.readings.values()].find((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."))?.source ?? "sim";
@@ -196,6 +200,8 @@ export function Dashboard({ state }: { state: State }) {
           </section>
         ) : null}
         <HuePanel state={state} />
+        {pihole ? <PiholePanel views={pihole} /> : null}
+        {pve ? <ProxmoxPanel view={pve} /> : null}
         {adapters.length > 0 ? (
           <section aria-labelledby="int-h">
             <h2 id="int-h">Integrations</h2>

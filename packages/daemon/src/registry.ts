@@ -10,6 +10,8 @@ import { RainbirdAdapter } from "./adapters/rainbird.js";
 import { MeaterAdapter } from "./adapters/meater.js";
 import { LitterRobotAdapter, NotImplementedTokenProvider } from "./adapters/litterrobot.js";
 import { HueAdapter } from "./adapters/hue.js";
+import { PiholeAdapter } from "./adapters/pihole.js";
+import { ProxmoxAdapter } from "./adapters/proxmox.js";
 import { GuardedAdapter, type GuardOptions } from "./adapters/breaker.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -18,6 +20,9 @@ import { findRoot } from "./paths.js";
 const LITTERROBOT_MIN_INTERVAL_MS = 60_000;
 
 type AdapterCfg = Config["adapters"][number];
+
+/** TLS pinning options shared by the infra adapters: caFile (preferred) or insecureTls. */
+const tlsOpts = (c: AdapterCfg, caFile?: string) => ({ ca: caFile ? readFileSync(resolve(findRoot(process.cwd()), caFile), "utf8") : undefined, insecureTls: c.insecureTls === true });
 
 /** One place that maps `kind` to an implementation. Adding a device means adding a case here. */
 export function createAdapter(c: AdapterCfg): Adapter {
@@ -49,6 +54,8 @@ export function createAdapter(c: AdapterCfg): Adapter {
       return new LitterRobotAdapter({ id: c.id, baseUrl: str("baseUrl"), tokens: new NotImplementedTokenProvider(), minIntervalMs: LITTERROBOT_MIN_INTERVAL_MS });
     }
     case "hue": { const f = str("caFile"); return new HueAdapter({ id: c.id, host: str("host") ?? "", appKey: str("appKey") ?? "", ca: f ? readFileSync(resolve(findRoot(process.cwd()), f), "utf8") : undefined, insecureTls: c.insecureTls === true }); }
+    case "pihole": return new PiholeAdapter({ id: c.id, baseUrl: str("baseUrl") ?? "", password: str("password"), token: str("token"), apiVersion: c.apiVersion === 5 ? 5 : 6, ...tlsOpts(c, str("caFile")) });
+    case "proxmox": return new ProxmoxAdapter({ id: c.id, baseUrl: str("baseUrl") ?? "", tokenId: str("tokenId") ?? "", tokenSecret: str("tokenSecret") ?? "", ...tlsOpts(c, str("caFile")) });
     default: throw new Error(`adapter "${c.id}": unknown kind "${c.kind}"`);
   }
 }
