@@ -81,7 +81,7 @@ async function main() {
 
     const ff = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" });
     if (ff.status === 0) {
-      const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", join(out, "demo.webm"), "-vf", "fps=6,scale=640:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=32[p];[b][p]paletteuse=dither=none", join(out, "demo.gif")]);
+      const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", join(out, "demo.webm"), "-vf", "fps=5,scale=560:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=24[p];[b][p]paletteuse=dither=none", join(out, "demo.gif")]);
       console.log(r.status === 0 ? "gif written" : `gif failed: ${r.stderr}`);
     } else console.log("ffmpeg not found; WebM only");
     for (const f of readdirSync(out)) console.log(f, Math.round(statSync(join(out, f)).size / 1024), "KB");
