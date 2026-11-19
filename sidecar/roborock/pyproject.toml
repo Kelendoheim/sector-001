@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roborock-sidecar"
+version = "0.1.0"
+description = "Read-only loopback sidecar exposing Roborock vacuum status to Sector 001"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+# Exact pin; hashes for the whole tree live in requirements.txt.
+dependencies = ["python-roborock==7.23.2"]
+
+[project.scripts]
+roborock-sidecar = "roborock_sidecar.__main__:main"
+roborock-login = "roborock_sidecar.login:main"
+
+[tool.setuptools]
+packages = ["roborock_sidecar"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
