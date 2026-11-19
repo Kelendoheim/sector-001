@@ -85,7 +85,11 @@ export function createAdapter(c: AdapterCfg): Adapter {
 }
 
 /** Unofficial cloud APIs get a much more patient breaker: open after 2 failures, cool down 5 min, doubling to 1 h. */
-const guardOptions = (kind: string): GuardOptions => kind === "litterrobot" ? { failThreshold: 2, baseCooldownMs: 300_000, maxCooldownMs: 3_600_000, timeoutMs: 15_000 } : {};
+const guardOptions = (kind: string): GuardOptions =>
+  kind === "litterrobot" ? { failThreshold: 2, baseCooldownMs: 300_000, maxCooldownMs: 3_600_000, timeoutMs: 15_000 }
+  // A paced Hue sync is ~8 GETs plus a possible 429 retry, so it needs more than the default 8 s, and a rate-limited bridge needs a calm cooldown.
+  : kind === "hue" ? { timeoutMs: 20_000, failThreshold: 3, baseCooldownMs: 30_000, maxCooldownMs: 300_000 }
+  : {};
 
 export function buildAdapters(cfg: Config, guard = true): Adapter[] {
   const list = cfg.adapters.length === 0 && cfg.mode === "demo" ? [{ id: "sim", kind: "sim", intervalMs: 2000 } as AdapterCfg] : cfg.adapters;

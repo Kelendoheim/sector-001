@@ -40,3 +40,6 @@ Gaps: not run on a real bridge; no automatic readings refresh after a command (t
 ## Gaps
 - The daemon runner currently drives adapters with `poll()` only; wiring `subscribe()` into `main.ts` is not done (it would touch a shared file). Polling works on its own.
 - Not verified on real hardware; the newer `*_report` and older shapes of motion/temperature are both handled from docs only.
+
+## Rate limits (HTTP 429)
+A bridge answers 429 to bursts. A sync issues its GETs one at a time (150 ms apart, `requestSpacingMs`), overlapping callers share one sync, and a 429 is retried once after the bridge's `Retry-After` (capped at 5 s, `maxRetryWaitMs`). A persistent 429 surfaces as a fixed-text error and the circuit breaker backs off. Do not run `pnpm run doctor` repeatedly while the daemon is running: both poll the same bridge.

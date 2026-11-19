@@ -11,6 +11,9 @@ export function pinnedFingerprint(pem: string): string | undefined {
   try { return sha256(new X509Certificate(pem).raw); } catch { return undefined; }
 }
 
+/** Internal marker for an HTTP 429; converted to a fixed-text error before it leaves the adapter. */
+class RateLimited extends Error { constructor(readonly waitMs: number) { super("rate limited"); } }
+
 /** https.Agent that accepts exactly one certificate (by SHA-256 of its DER), regardless of chain or name. */
 class PinnedAgent extends https.Agent {
   constructor(private readonly want: string) { super({ keepAlive: true, rejectUnauthorized: false }); }
@@ -39,6 +42,10 @@ export interface HueOptions {
   /** Cap on any single REST response body. */
   maxBodyBytes?: number;
   reconnectBaseMs?: number; reconnectMaxMs?: number;
+  /** Pause between the GETs of one sync. Bridges answer HTTP 429 to bursts; default 150 ms (8 requests is about 1.2 s). */
+  requestSpacingMs?: number;
+  /** Longest we will wait on a 429 Retry-After before giving up on this sync. Default 5000 ms. */
+  maxRetryWaitMs?: number;
   /** The bridge sends keep-alives about every 2 minutes; a stream silent for longer is dropped and reconnected. */
   streamIdleMs?: number;
   /** Opt-in (config `commands.enabled`). Only when true does the adapter declare commands and ever send a non-GET request. */
@@ -99,6 +106,7 @@ export class HueAdapter implements Adapter {
   readonly id: string;
   private readonly hostname: string; private readonly port: number;
   private readonly agent: https.Agent;
+  private readonly spacingMs: number; private readonly maxRetryWaitMs: number;
   private readonly now: () => number;
   private readonly timeoutMs: number; private readonly maxBody: number;
   private readonly baseMs: number; private readonly maxMs: number; private readonly idleMs: number;
@@ -115,6 +123,7 @@ export class HueAdapter implements Adapter {
     const m = /^(.+?)(?::(\d{1,5}))?$/.exec(o.host ?? "");
     if (!m || !isBareHost(m[1]!)) throw new Error("Hue host must be a bare hostname or IP (optionally host:port), without scheme or path");
     this.hostname = m[1]!; this.port = m[2] ? Number(m[2]) : 443;
+    this.spacingMs = o.requestSpacingMs ?? 150; this.maxRetryWaitMs = o.maxRetryWaitMs ?? 5000;
     this.now = o.now ?? Date.now; this.timeoutMs = o.timeoutMs ?? 8000; this.maxBody = o.maxBodyBytes ?? 4 * 1024 * 1024;
     this.baseMs = o.reconnectBaseMs ?? 2000; this.maxMs = o.reconnectMaxMs ?? 60_000; this.idleMs = o.streamIdleMs ?? 180_000;
     // With a pinned cert, trust is "this exact certificate", so the name check is skipped (bridges present their own id as CN, not their IP).
@@ -132,6 +141,7 @@ export class HueAdapter implements Adapter {
   private fail(e: NodeJS.ErrnoException): Error {
     // Never forward e.message: Node embeds the address in it.
     if (e.code && TLS_CODES.includes(e.code)) return new Error(`bridge certificate is not trusted (${e.code}); pin it with caFile (pnpm run pin-cert <host>) or, as a last resort, insecureTls: true`);
+    if (e instanceof RateLimited) return new Error("bridge is rate limiting requests (HTTP 429); polling will back off and retry");
     if (e.message === "bridge timed out" || e.message === "bridge response too large" || e.message.startsWith("bridge ")) return e;
     return new Error(`bridge unreachable (${e.code ?? "network error"}); check the host, that the bridge is powered, and that this machine can reach it`);
   }
@@ -144,6 +154,7 @@ export class HueAdapter implements Adapter {
         headers: { "hue-application-key": this.o.appKey, Accept: accept },
       }, (res) => {
         if (res.statusCode === 401 || res.statusCode === 403) { res.resume(); return reject(new Error("bridge rejected the application key (check HUE_APP_KEY; create a new one by pressing the bridge button)")); }
+        if (res.statusCode === 429) { res.resume(); const ra = Number(res.headers["retry-after"]); return reject(new RateLimited(Number.isFinite(ra) && ra >= 0 ? ra * 1000 : 1000)); }
         if (res.statusCode !== 200) { res.resume(); return reject(new Error(`bridge returned HTTP ${res.statusCode} for ${path.split("/").pop()}`)); }
         res.on("error", (e) => reject(this.fail(e)));
         res.on("close", resolve); res.on("aborted", () => reject(new Error("bridge stream aborted")));
@@ -171,11 +182,35 @@ export class HueAdapter implements Adapter {
     });
   }
 
-  private async sync(): Promise<void> {
-    const lists = await Promise.all(this.types.map((t) => this.getList(t)));
-    const next = new Map<Type, Map<string, Res>>();
-    this.types.forEach((t, i) => next.set(t, new Map(lists[i]!.filter((x) => typeof x.id === "string").map((x) => [x.id as string, x]))));
-    this.state = next;
+  /** One GET with a single polite retry on HTTP 429 (waits the bridge's Retry-After, capped). Never echoes server text. */
+  private async getListPaced(type: Type): Promise<Res[]> {
+    for (let attempt = 0; ; attempt++) {
+      try { return await this.getList(type); }
+      catch (e) {
+        const limited = e instanceof RateLimited;
+        if (!limited) throw e;
+        // eslint-disable-next-line preserve-caught-error -- fixed text only: the original error is internal and must not carry server details
+        if (attempt >= 1 || e.waitMs > this.maxRetryWaitMs) throw new Error("bridge is rate limiting requests (HTTP 429); polling will back off and retry");
+        await new Promise((r) => setTimeout(r, Math.max(e.waitMs, this.spacingMs)));
+      }
+    }
+  }
+
+  private syncing: Promise<void> | undefined;
+  /** Requests go out one at a time, and overlapping callers (poll + event-stream resync) share a single sync. */
+  private sync(): Promise<void> {
+    this.syncing ??= (async () => {
+      try {
+        const next = new Map<Type, Map<string, Res>>();
+        for (const [i, t] of this.types.entries()) {
+          if (i > 0 && this.spacingMs > 0) await new Promise((r) => setTimeout(r, this.spacingMs));
+          const list = await this.getListPaced(t);
+          next.set(t, new Map(list.filter((x) => typeof x.id === "string").map((x) => [x.id as string, x])));
+        }
+        this.state = next;
+      } finally { this.syncing = undefined; }
+    })();
+    return this.syncing;
   }
 
   /** Pure projection of the current state to readings. */
