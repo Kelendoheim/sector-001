@@ -14,6 +14,24 @@ export class GuardedAdapter implements Adapter {
     this.id = inner.id; this.kind = inner.kind;
     this.o = { timeoutMs: 8000, failThreshold: 3, baseCooldownMs: 15_000, maxCooldownMs: 300_000, now: Date.now, ...o };
     this.cooldown = this.o.baseCooldownMs;
+    if (inner.subscribe) this.subscribe = (emit) => this.guardedSubscribe(inner, emit);
+  }
+  /** Present only when the inner adapter can push. Polling stays the periodic resync. */
+  subscribe?: (emit: (r: Reading) => void) => () => void;
+  private guardedSubscribe(inner: Adapter, emit: (r: Reading) => void): () => void {
+    const up = (v: boolean): Reading => ({ source: this.id, metric: "adapter.up", value: v, at: this.o.now() });
+    const safe = (r: Reading) => { try { emit(r); } catch { /* a bad sink must not break the stream */ } };
+    let announced = false;
+    try {
+      const off = inner.subscribe!((r) => {
+        if (!announced) { announced = true; safe(up(true)); }
+        safe(r);
+      });
+      return () => { try { off(); } catch { /* ignore */ } };
+    } catch {
+      safe(up(false)); // never include error text
+      return () => {};
+    }
   }
   async poll(): Promise<Reading[]> {
     const now = this.o.now();
