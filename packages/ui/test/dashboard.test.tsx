@@ -83,3 +83,25 @@ describe("Dashboard with real-host data", () => {
     expect(screen.getByRole("group", { name: "Clients: 6" })).toBeInTheDocument();
   });
 });
+
+describe("Cook panel (MEATER)", () => {
+  const feedM = (rs: Array<[string, number | string | boolean]>) => rs.reduce((s, [m, v]) => reduce(s, { type: "reading", reading: { source: "meater", metric: m, value: v, at: 1 } }), reduce(initialState, { type: "connection", connected: true }));
+  it("is not rendered when there is no probe (online 0)", () => {
+    render(<Dashboard state={feedM([["meater.online", 0]])} />);
+    expect(screen.queryByRole("heading", { name: "Cook" })).toBeNull();
+  });
+  it("is not rendered once a probe is reported gone", () => {
+    render(<Dashboard state={feedM([["meater.probe.1.internal_c", 60], ["meater.probe.1.cook_state", "gone"]])} />);
+    expect(screen.queryByRole("heading", { name: "Cook" })).toBeNull();
+  });
+  it("shows a big internal temperature, F conversion, progress to target and time left", async () => {
+    const { container } = render(<Dashboard state={feedM([["meater.online", 1], ["meater.probe.1.internal_c", 45], ["meater.probe.1.target_c", 90], ["meater.probe.1.ambient_c", 120], ["meater.probe.1.cook_state", "Started"], ["meater.probe.1.remaining_s", 5400], ["meater.probe.1.target_reached", false]])} />);
+    expect(screen.getByRole("heading", { name: "Cook" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Internal: 45 °C" })).toBeInTheDocument();
+    expect(screen.getByText(/113 °F of 194 °F target/)).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Probe 1 progress to target" })).toHaveAttribute("aria-valuenow", "50");
+    expect(screen.getByRole("group", { name: "Remaining: 1h 30m" })).toBeInTheDocument();
+    expect(await violations(container)).toEqual([]);
+  });
+});
+

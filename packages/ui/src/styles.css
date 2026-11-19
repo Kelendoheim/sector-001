@@ -78,3 +78,6 @@ button.pill { cursor: pointer; }
   .log li { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .banner { animation: none !important; } .bar__fill { transition: none; } }
+.panel--cook[data-reached] h3 { background: var(--green); }
+.cook__big .readout__value { font-size: 3.2rem; line-height: 1; }
+.cook__f { margin: 0; font-size: .9rem; }
