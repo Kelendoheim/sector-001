@@ -12,7 +12,7 @@ Both are read-only, run behind `GuardedAdapter` (timeout, circuit breaker, `adap
 - `Authorization: PVEAPIToken=USER@REALM!TOKENID=SECRET`; create a token with role **PVEAuditor** on `/` (privilege separation on). `tokenSecret` comes from `${ENV}` only; https only.
 - Calls: `GET /api2/json/nodes`, `/nodes/{node}/status`, `/cluster/resources?type=vm` and `?type=storage`.
 - Emits: `proxmox.nodes.online|offline`, `proxmox.node.<n>.state|cpu.used_pct|memory.used_pct|uptime_s`, `proxmox.guests.running|stopped`, `proxmox.guest.<name>.state` (`running|stopped|gone`; templates skipped; duplicate names get `-<vmid>`), `proxmox.storage.<name>.used_pct` (max across nodes for shared storage).
-- Port 8006 uses a self-signed cert: `pnpm run bridge pin-cert <host> 8006`, then `caFile:`.
+- Port 8006 uses a self-signed cert: `pnpm run pin-cert <host> 8006`, then `caFile:`.
 
 ## Alert rules (default pack)
 | id | fires | clears |
