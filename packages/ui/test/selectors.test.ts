@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Reading } from "@sector-001/core";
-import { initialState, reduce, selectNodes, selectContainers, selectAdapters, selectNetwork, selectMedia, selectIrrigation } from "../src/lib/store.js";
+import { initialState, reduce, selectNodes, selectContainers, selectAdapters, selectNetwork, selectMedia, selectIrrigation, selectCooks, selectLitterRobot } from "../src/lib/store.js";
 
 const rd = (source: string, metric: string, value: number | string | boolean): Reading => ({ source, metric, value, at: 1 });
 const feed = (rs: Reading[]) => rs.reduce((s, r) => reduce(s, { type: "reading", reading: r }), initialState);
@@ -70,5 +70,16 @@ describe("selectIrrigation", () => {
   it("is undefined without Rain Bird data, and offline stays distinguishable", () => {
     expect(selectIrrigation(feed([rd("d", "x", 1)]))).toBeUndefined();
     expect(selectIrrigation(feed([rd("rainbird", "rainbird.online", 0)]))?.online).toBe(false);
+  });
+});
+
+describe("selectLitterRobot", () => {
+  it("gathers the safe litterrobot.* metrics per source", () => {
+    const s = feed([rd("cat", "litterrobot.online", true), rd("cat", "litterrobot.status", "ready"), rd("cat", "litterrobot.waste_pct", 42), rd("cat", "litterrobot.litter_pct", 60),
+      rd("cat", "litterrobot.cycles_since_empty", 17), rd("cat", "litterrobot.last_clean_age_s", 5400)]);
+    expect(selectLitterRobot(s)).toEqual([{ id: "cat", online: true, status: "ready", waste: 42, litter: 60, cycles: 17, lastCleanAgeS: 5400 }]);
+  });
+  it("is empty without litterrobot data", () => {
+    expect(selectLitterRobot(feed([rd("x", "homeserver.cpu.used_pct", 1)]))).toEqual([]);
   });
 });

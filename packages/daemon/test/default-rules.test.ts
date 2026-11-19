@@ -98,4 +98,15 @@ describe("default rule pack", () => {
     expect(e.evaluate(rd(true, 3))).toEqual([]);                       // edge-triggered
     expect(e.evaluate(rd(false, 4)).map((a) => a.state)).toEqual(["resolved"]);
   });
+  it("litter-robot waste drawer warns at 80% with hysteresis, and offline fires after 5 minutes", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    const ev = (metric: string, value: number | boolean, at: number) => e.evaluate({ source: "cat", metric, value, at });
+    expect(ev("litterrobot.waste_pct", 79, 0)).toEqual([]);
+    expect(ev("litterrobot.waste_pct", 80, 1).map((a) => [a.ruleId, a.state, a.severity])).toEqual([["litterrobot-waste-high", "firing", "warning"]]);
+    expect(ev("litterrobot.waste_pct", 78, 2)).toEqual([]);                 // inside the hysteresis band: stays firing
+    expect(ev("litterrobot.waste_pct", 69, 3).map((a) => a.state)).toEqual(["resolved"]);
+    expect(ev("litterrobot.online", false, 10)).toEqual([]);
+    expect(ev("litterrobot.online", false, 310_000).map((a) => a.ruleId)).toEqual(["litterrobot-offline"]);
+    expect(ev("litterrobot.online", true, 320_000).map((a) => a.state)).toEqual(["resolved"]);
+  });
 });

@@ -24,6 +24,10 @@ export const DEFAULT_RULES: Rule[] = [
   // Hysteresis via clearWhen: once firing, stays firing until the zone is actually off (value 0), so a flapping reading cannot spam.
   { id: "rainbird-zone-long-run", metric: "rainbird.zone.*.running", when: { op: "==", value: 1 }, clearWhen: { op: "==", value: 0 }, forMs: 90 * 60_000, severity: "warning",
     message: "Irrigation stuck open? {metric} has been running a long time", plain: "{source} {metric} has been running for over 90 minutes" },
+  { id: "litterrobot-waste-high", metric: "litterrobot.waste_pct", when: { op: ">=", value: 80 }, clearWhen: { op: "<", value: 70 }, forMs: 0, severity: "warning",
+    message: "Waste containment nearing capacity: {metric} at {value}{unit}", plain: "{source} litter-robot waste drawer is {value}{unit}, at or above 80%" },
+  { id: "litterrobot-offline", metric: "litterrobot.online", when: { op: "==", value: false }, forMs: 300000, severity: "caution",
+    message: "Feline care unit out of contact: {source}", plain: "{source} litter-robot has been offline for 5 minutes" },
   { id: "node-ctr-down", metric: "*.container.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",
     message: "Life support offline: {metric}", plain: "{source} {metric} reports down" },
   { id: "ctr-down", metric: "docker.container.*.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",

@@ -4,7 +4,7 @@ import { Readout } from "./components/Readout.js";
 import { Sparkline } from "./components/Sparkline.js";
 import { AlertBanner } from "./components/AlertBanner.js";
 import { AlertLog } from "./components/AlertLog.js";
-import { selectAdapters, selectContainers, selectCooks, selectIrrigation, selectMedia, selectNetwork, selectNodes, type State } from "./lib/store.js";
+import { selectAdapters, selectContainers, selectCooks, selectIrrigation, selectLitterRobot, selectMedia, selectNetwork, selectNodes, type State } from "./lib/store.js";
 import { useStream } from "./lib/useStream.js";
 
 const num = (s: State, source: string, metric: string) => {
@@ -14,6 +14,15 @@ const num = (s: State, source: string, metric: string) => {
 
 const toF = (c: number) => Math.round((c * 9 / 5 + 32) * 10) / 10;
 const clock = (sec: number) => { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m`; };
+
+
+/** Seconds as a short age: "45s", "12m", "1h 30m", "2d 3h". */
+export function ago(sec: number): string {
+  if (sec < 60) return `${Math.round(sec)}s`;
+  if (sec < 3600) return `${Math.floor(sec / 60)}m`;
+  if (sec < 86400) { const m = Math.floor((sec % 3600) / 60); return `${Math.floor(sec / 3600)}h${m ? ` ${m}m` : ""}`; }
+  const h = Math.floor((sec % 86400) / 3600); return `${Math.floor(sec / 86400)}d${h ? ` ${h}h` : ""}`;
+}
 
 /** "node2" -> "Node 2"; any other host name is capitalized as given. */
 const label = (id: string) => { const m = /^node(\d+)$/.exec(id); return m ? `Node ${m[1]}` : id.charAt(0).toUpperCase() + id.slice(1); };
@@ -26,6 +35,7 @@ export function Dashboard({ state }: { state: State }) {
   const media = selectMedia(state);
   const irr = selectIrrigation(state);
   const cooks = selectCooks(state);
+  const litter = selectLitterRobot(state);
   const hasNet = [...state.readings.values()].some((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."));
   const active = [...state.active.values()];
   const src = [...state.readings.values()].find((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."))?.source ?? "sim";
@@ -162,6 +172,23 @@ export function Dashboard({ state }: { state: State }) {
                   {c.ambient !== undefined ? <Readout label="Ambient" value={c.ambient} unit="°C" /> : null}
                   <Readout label="State" value={c.reached ? "target reached" : c.state} />
                   {c.remaining !== undefined ? <Readout label="Remaining" value={clock(c.remaining)} /> : null}
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
+        {litter.length > 0 ? (
+          <section aria-labelledby="litter-h">
+            <h2 id="litter-h">Litter box</h2>
+            <div className="grid">
+              {litter.map((l) => (
+                <article className="panel" key={l.id} data-down={!l.online || l.status === "drawer_full" || undefined}>
+                  <h3>{label(l.id)}</h3>
+                  <Readout label="Status" value={l.online ? (l.status ?? "unknown") : "offline"} />
+                  {l.waste !== undefined ? (<><Readout label="Waste drawer" value={l.waste} unit="%" /><Bar label={`${l.id} waste drawer`} value={l.waste} warnAt={70} critAt={80} /></>) : null}
+                  {l.litter !== undefined ? (<><Readout label="Litter" value={l.litter} unit="%" /><Bar label={`${l.id} litter`} value={100 - l.litter} warnAt={60} critAt={80} /></>) : null}
+                  {l.cycles !== undefined ? <Readout label="Cycles since empty" value={l.cycles} /> : null}
+                  {l.lastCleanAgeS !== undefined ? <Readout label="Last clean" value={`${ago(l.lastCleanAgeS)} ago`} /> : null}
                 </article>
               ))}
             </div>

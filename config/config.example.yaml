@@ -24,4 +24,8 @@ adapters:
   # MEATER probe (official cloud API, BETA, read-only). Use your MEATER app login; put MEATER_EMAIL and MEATER_PASSWORD in .env.
   # Probes only appear while the app/Block is connected and a cook is running; no probe is normal. Poll slowly (API asks for <= 2 requests/min).
   # - { id: meater, kind: meater, email: "${MEATER_EMAIL}", password: "${MEATER_PASSWORD}", intervalMs: 30000 }   # optional: baseUrl (tests only)
+  # Litter-Robot 4 (Whisker cloud). UNOFFICIAL, best-effort, read-only. Sign-in is NOT implemented yet (see docs/litterrobot.md): until a
+  # TokenProvider exists this adapter reports an "auth not implemented" error and shows offline. intervalMs must be >= 60000.
+  # Put WHISKER_EMAIL and WHISKER_PASSWORD in the gitignored .env (fake example values: you@example.com / not-a-real-password).
+  # - { id: litterbox, kind: litterrobot, email: "${WHISKER_EMAIL}", password: "${WHISKER_PASSWORD}", intervalMs: 120000 }
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts

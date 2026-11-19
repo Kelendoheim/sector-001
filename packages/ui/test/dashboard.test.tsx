@@ -111,6 +111,29 @@ describe("Dashboard with real-host data", () => {
     render(<Dashboard state={reduce(initialState, { type: "connection", connected: true })} />);
     expect(screen.queryByRole("heading", { name: "Irrigation" })).toBeNull();
   });
+  it("shows a Litter box panel with waste, litter and last clean when Litter-Robot data exists", () => {
+    let s = reduce(initialState, { type: "connection", connected: true });
+    for (const r of [{ ...rd("litterrobot.online", 1), value: true }, rd("litterrobot.status", "ready"), rd("litterrobot.waste_pct", 42), rd("litterrobot.litter_pct", 60), rd("litterrobot.cycles_since_empty", 17), rd("litterrobot.last_clean_age_s", 5400)])
+      s = reduce(s, { type: "reading", reading: { ...r, source: "cat" } });
+    render(<Dashboard state={s} />);
+    expect(screen.getByRole("heading", { name: "Litter box" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Waste drawer: 42 %" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Litter: 60 %" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Status: ready" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Last clean: 1h 30m ago" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "cat waste drawer" })).toBeInTheDocument();
+  });
+  it("marks an offline litter box and hides the section when there is no data", () => {
+    let s = reduce(initialState, { type: "connection", connected: true });
+    const first = render(<Dashboard state={s} />);
+    expect(screen.queryByRole("heading", { name: "Litter box" })).toBeNull();
+    first.unmount();
+    s = reduce(s, { type: "reading", reading: { ...rd("litterrobot.online", 0), value: false, source: "cat" } });
+    s = reduce(s, { type: "reading", reading: { ...rd("litterrobot.status", "offline"), source: "cat" } });
+    render(<Dashboard state={s} />);
+    expect(screen.getByRole("group", { name: "Status: offline" })).toBeInTheDocument();
+    expect(document.querySelector("article[data-down]")).not.toBeNull();
+  });
 });
 
 describe("Cook panel (MEATER)", () => {
