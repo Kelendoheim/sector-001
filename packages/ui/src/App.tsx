@@ -9,6 +9,8 @@ import { HuePanel } from "./components/HuePanel.js";
 import { selectPihole, selectProxmox } from "./lib/infra.js";
 import { PiholePanel } from "./components/PiholePanel.js";
 import { ProxmoxPanel } from "./components/ProxmoxPanel.js";
+import { CommandPanel } from "./components/CommandConfirm.js";
+import { AuditLog as CommandAudit } from "./components/AuditLog.js";
 import { useStream } from "./lib/useStream.js";
 
 const num = (s: State, source: string, metric: string) => {
@@ -221,6 +223,7 @@ export function Dashboard({ state }: { state: State }) {
           </div>
         </section>
         ) : null}
+        <CommandPanel /><CommandAudit />
         <section aria-labelledby="log-h">
           <h2 id="log-h">Event log</h2>
           <AlertLog alerts={state.alerts.slice(0, 12)} />

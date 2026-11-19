@@ -82,3 +82,19 @@ button.pill { cursor: pointer; }
 .panel--cook[data-reached] h3 { background: var(--green); }
 .cook__big .readout__value { font-size: 3.2rem; line-height: 1; }
 .cook__f { margin: 0; font-size: .9rem; }
+
+/* Commands (M5): modal confirm + audit. Same tokens as the rest of the dashboard. */
+.cmdmodal__backdrop { position: fixed; inset: 0; background: rgba(7, 6, 13, .82); display: grid; place-items: center; z-index: 50; padding: var(--gap); }
+.cmdmodal { background: var(--panel); border-left: 18px solid var(--amber); border-radius: 0 var(--radius) var(--radius) 0; padding: 18px 24px; max-width: 520px; width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.cmdmodal__title { color: var(--peach); margin: 0; font-size: 1.3rem; text-transform: uppercase; }
+.cmdmodal__summary { margin: 0; letter-spacing: .02em; overflow-wrap: anywhere; }
+.cmdmodal__timer { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cmdmodal__error { margin: 0; color: var(--red); } .cmdmodal__note { margin: 0; color: var(--amber); }
+.cmdmodal__actions { display: flex; gap: var(--gap); justify-content: flex-end; }
+.cmdbtn { border: 0; font: inherit; text-transform: uppercase; background: var(--blue); color: #0d1020; padding: 6px 18px 6px 14px; border-radius: 999px 0 0 999px; cursor: pointer; }
+.cmdbtn--confirm { background: var(--amber); } .cmdbtn--cancel { background: var(--violet); }
+.cmdbtn:disabled { background: var(--muted); cursor: not-allowed; }
+.cmdpanel__params { display: flex; gap: 10px; align-items: center; color: var(--muted); margin-bottom: 8px; }
+.cmdpanel__params input { font: inherit; background: var(--panel); color: var(--ink); border: 2px solid var(--violet); border-radius: 12px; padding: 4px 10px; flex: 1; max-width: 360px; }
+.log li[data-state="denied"] .log__state { color: var(--red); }
+@media (prefers-reduced-motion: reduce) { .cmdmodal__backdrop, .cmdmodal { animation: none; transition: none; } }
