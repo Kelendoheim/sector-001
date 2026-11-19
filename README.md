@@ -5,13 +5,38 @@ A self-hosted telemetry and automation dashboard for a home network and server l
 Fan project. Not affiliated with, or endorsed by, Paramount or CBS. No Star Trek assets, fonts or trademarks are used; the visual style is original CSS.
 
 ## Status
-Milestones 1 and 2 complete: daemon (rules engine with hysteresis, simulated fleet, token-authed HTTP + WebSocket) and a React interface with a small LCARS-inspired component set. Adapters so far: simulated fleet, Linux host (CPU, memory, disk, load from /proc), and Docker/Podman containers over the engine socket, each wrapped in a timeout and circuit breaker. UniFi Network (read-only, official local API, pinned certificate) is built and tested against a simulated console; it has not yet been run against real hardware. A best-effort, unofficial Litter-Robot 4 (Whisker cloud) adapter is also built and tested against a fake server only; its sign-in is not implemented yet (see `docs/litterrobot.md`). Hue is next. See `docs/DESIGN.md`.
+Milestones 1 to 3 (adapters) are merged: daemon (rules engine with hysteresis, token-authed HTTP + WebSocket), a React interface with a small LCARS-inspired component set, and the adapters below. Only `sim`, `host` and `docker` have run against real systems; the rest are tested against fake local servers and have **not** been run on real hardware. `litterrobot` is incomplete: its sign-in is not implemented (see `docs/litterrobot.md`). Hue, Pi-hole and Proxmox are in progress on separate branches and are not part of this release.
+
+## Adapters
+| Adapter | What it reads | Status |
+|---|---|---|
+| `sim` | simulated three-node fleet (demo) | working |
+| `host` | CPU, memory, disk, load from `/proc` (Linux) | working |
+| `docker` | Docker/Podman container state over the engine socket | working |
+| `unifi` | UniFi Network via the official local API (counts only) | fake console only |
+| `samsung-tv` | TV online/power state (read-only) | fake server only |
+| `cast` | Google Cast device online state | fake server only |
+| `rainbird` | Rain Bird LNK status (read-only) | fake server only |
+| `meater` | MEATER probe temperatures (cloud, beta) | fake server only |
+| `litterrobot` | Litter-Robot 4 (unofficial cloud); **sign-in not implemented** | incomplete |
+
+Full table with auth, read/command and caveats: [docs/ADAPTERS.md](docs/ADAPTERS.md). All adapters are read-only today.
+
+## Architecture
+    adapters (poll / subscribe)  ->  Hub  ->  RulesEngine (edge-triggered alerts)
+                                      |
+                       Fastify HTTP + WebSocket (loopback, token)  ->  React UI
+- `packages/core`: zod schemas (`Reading`, `AlertEvent`, `Rule`) and the `Adapter` interface. Everything on screen is a `Reading`.
+- `packages/daemon`: adapters behind a timeout and circuit breaker (`GuardedAdapter`), the rules engine, config loader, `doctor` CLI.
+- `packages/ui`: React + Vite, plain CSS tokens, no CSS framework, keyboard and reduced-motion friendly.
+Design notes: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Try it (demo mode, no hardware)
     pnpm install
     pnpm --filter @sector-001/daemon start      # simulated fleet on 127.0.0.1:8001
     pnpm --filter @sector-001/ui dev            # dashboard on http://127.0.0.1:5173
     pnpm test
+    pnpm --filter @sector-001/ui e2e            # optional: Playwright + axe in demo mode
 
 Demo mode simulates three nodes. Node 2 slowly leaks memory so you can watch an alert fire after about 100 seconds.
 
@@ -19,10 +44,13 @@ Demo mode simulates three nodes. Node 2 slowly leaks memory so you can watch an 
     pnpm run doctor        # polls each configured adapter once; prints OK or FAIL with a redacted reason
 
 ## Real devices
-Copy `config/config.example.yaml` to `config/config.yaml` and `.env.example` to `.env`. Secrets are referenced as `${ENV_NAME}` and never committed. Live mode requires a token, binds to loopback only, and is read-only unless a command is explicitly enabled per adapter. Adapters are planned in the order listed in the design doc.
+Copy `config/config.example.yaml` to `config/config.yaml` and `.env.example` to `.env`. Secrets are referenced as `${ENV_NAME}` and never committed. Live mode requires a token, binds to loopback only, and is read-only unless a command is explicitly enabled per adapter. See [SECURITY.md](SECURITY.md) for the threat model.
 
 ## How this was built
 Developed with an AI coding assistant (Halcyon, on the Hermes agent framework) under the direction of Thomas D. Walsh. Behavior is test-first; each increment is verified by tests and by running the real artifact.
+
+## Contributing and security
+See [CONTRIBUTING.md](CONTRIBUTING.md) (adapter-writing guide, test-first, scrubbed fixtures) and [SECURITY.md](SECURITY.md). Run `sh scripts/setup.sh` to install the pre-commit secret scan.
 
 ## License
 MIT
