@@ -3,7 +3,7 @@ import websocket from "@fastify/websocket";
 import { timingSafeEqual } from "node:crypto";
 import type { AlertEvent, Reading, ServerMessage } from "@sector-001/core";
 import { RulesEngine } from "./rules.js";
-import type { HistoryStore } from "./history.js";
+import type { HistoryResult, HistoryStore } from "./history.js";
 
 export interface HubOptions { mode: "demo" | "live"; token?: string; engine: RulesEngine; version?: string; maxAlerts?: number; history?: HistoryStore }
 
@@ -39,6 +39,13 @@ function tokenOk(expected: string | undefined, given: string | undefined): boole
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+const MAX_BATCH_SERIES = 50;
+const parseTime = (v: string | undefined, dflt: number | undefined) => {
+  if (v === undefined || v === "") return dflt;
+  const n = /^\d+$/.test(v) ? Number(v) : Date.parse(v);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+};
+
 export async function buildServer(hub: Hub, token: string | undefined): Promise<FastifyInstance> {
   const app = Fastify({ logger: false });
   await app.register(websocket, { options: { maxPayload: 1024 } });
@@ -58,16 +65,31 @@ export async function buildServer(hub: Hub, token: string | undefined): Promise<
     const { source, metric } = q;
     if (!source || !metric || source.length > 200 || metric.length > 300) return reply.code(400).send({ error: "source and metric are required" });
     const now = Date.now();
-    const parseTime = (v: string | undefined, dflt: number | undefined) => {
-      if (v === undefined || v === "") return dflt;
-      const n = /^\d+$/.test(v) ? Number(v) : Date.parse(v);
-      return Number.isFinite(n) && n >= 0 ? n : NaN;
-    };
     const since = parseTime(q.since, now - 86_400_000); const until = parseTime(q.until, undefined);
     if (Number.isNaN(since) || Number.isNaN(until)) return reply.code(400).send({ error: "since/until must be epoch ms or an ISO date" });
     let limit: number | undefined;
     if (q.limit !== undefined) { limit = Number(q.limit); if (!Number.isInteger(limit) || limit < 1) return reply.code(400).send({ error: "limit must be a positive integer" }); }
     return hub.history.query({ source, metric, since: since!, until, limit });
+  });
+  /** Batched variant for the UI prefill: `series=source|metric,source|metric` (max 50), same bounds and bucketing per series. */
+  app.get("/api/history/batch", async (req, reply) => {
+    if (!hub.history) return reply.code(503).send({ error: "history disabled" });
+    const q = req.query as Record<string, string | undefined>;
+    const items = (q.series ?? "").split(",").filter(Boolean);
+    if (items.length === 0 || items.length > MAX_BATCH_SERIES) return reply.code(400).send({ error: `series must list 1 to ${MAX_BATCH_SERIES} source|metric pairs` });
+    const pairs: Array<{ source: string; metric: string }> = [];
+    for (const it of items) {
+      const i = it.indexOf("|"); const source = it.slice(0, i); const metric = it.slice(i + 1);
+      if (i < 1 || !metric || source.length > 200 || metric.length > 300) return reply.code(400).send({ error: "each series must be source|metric" });
+      pairs.push({ source, metric });
+    }
+    const since = parseTime(q.since, Date.now() - 86_400_000);
+    if (Number.isNaN(since)) return reply.code(400).send({ error: "since must be epoch ms or an ISO date" });
+    let limit: number | undefined;
+    if (q.limit !== undefined) { limit = Number(q.limit); if (!Number.isInteger(limit) || limit < 1) return reply.code(400).send({ error: "limit must be a positive integer" }); }
+    const series: Record<string, HistoryResult> = {};
+    for (const p of pairs) series[`${p.source}|${p.metric}`] = hub.history.query({ ...p, since: since!, limit });
+    return { series };
   });
   app.get("/ws", { websocket: true }, (socket) => {
     const send = (m: ServerMessage) => { if (socket.readyState === 1) socket.send(JSON.stringify(m)); };

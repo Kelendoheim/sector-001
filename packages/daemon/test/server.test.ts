@@ -16,7 +16,6 @@ async function start(token?: string) {
   const port = (app.server.address() as { port: number }).port;
   return { hub, port };
 }
-const next = (ws: WebSocket) => new Promise<ServerMessage>((res) => ws.once("message", (d) => res(JSON.parse(String(d)))));
 
 describe("server", () => {
   it("serves hello, a snapshot, then live readings and alerts over the WebSocket", async () => {

@@ -157,3 +157,14 @@ describe("Cook panel (MEATER)", () => {
   });
 });
 
+
+describe("Dashboard history prefill", () => {
+  it("renders stored points before live ones in the sparkline via the merged prop", () => {
+    const seen: string[] = [];
+    render(<Dashboard state={populated(false)} merged={(k, live) => { seen.push(k); return [1, 2, ...live]; }} />);
+    expect(seen).toContain("sim|node1.cpu.used_pct");
+    expect(screen.getByRole("img", { name: /node1 CPU history, latest 20/ })).toBeInTheDocument();
+    const path = screen.getByRole("img", { name: /node1 CPU history/ }).querySelector("path");
+    expect(path).not.toBeNull(); // >= 2 points drawn although live had one
+  });
+});

@@ -1,0 +1,16 @@
+# E2E-only demo config: same simulated fleet, but fast ticks and a lowered memory threshold so the
+# alerting state is reached in seconds instead of ~100 s. Real default rules are covered by unit tests.
+mode: demo
+server: { host: 127.0.0.1, port: 8001 }
+history: { enabled: true, path: data/e2e-history.sqlite, retentionDays: 1, minIntervalMs: 0 }
+adapters:
+  - { id: sim, kind: sim, intervalMs: 500 }
+rules:
+  - id: mem-high
+    metric: "*.memory.used_pct"
+    when: { op: ">", value: 62 }
+    clearWhen: { op: "<", value: 56 }
+    forMs: 0
+    severity: critical
+    message: "Warning: hull breach on {metric} \u2014 memory at {value}{unit}"
+    plain: "{source} {metric} is {value}{unit}, above 62%"

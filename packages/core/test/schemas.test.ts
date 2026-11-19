@@ -22,7 +22,7 @@ describe("core schemas", () => {
   it("AlertEvent requires both themed and plain text", () => {
     const base = { id: "1", ruleId: "r", severity: "critical", state: "firing", message: "m", plain: "p", source: "s", metric: "x", value: 1, at: 1 };
     expect(AlertEvent.safeParse(base).success).toBe(true);
-    const { plain: _plain, ...noPlain } = base;
+    const { plain: _plain, ...noPlain } = base; // eslint-disable-line @typescript-eslint/no-unused-vars -- destructure to omit a key
     expect(AlertEvent.safeParse(noPlain).success).toBe(false);
   });
 });

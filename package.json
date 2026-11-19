@@ -16,6 +16,14 @@
     "dev:ui": "pnpm --filter @sector-001/ui dev",
     "doctor": "pnpm --filter @sector-001/daemon bridge doctor",
     "record": "pnpm --filter @sector-001/daemon bridge record",
-    "pin-cert": "pnpm --filter @sector-001/daemon bridge pin-cert"
+    "pin-cert": "pnpm --filter @sector-001/daemon bridge pin-cert",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "typescript-eslint": "^8.73.0"
   }
 }

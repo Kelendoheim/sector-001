@@ -4,6 +4,7 @@ import { RulesEngine } from "./rules.js";
 import { Hub, buildServer } from "./server.js";
 import { buildAdapters } from "./registry.js";
 import { DEFAULT_RULES } from "./default-rules.js";
+import { startSubscriptions } from "./subscribe.js";
 import { HistoryStore } from "./history.js";
 import { resolve } from "node:path";
 
@@ -23,10 +24,12 @@ async function main() {
     run();
     return setInterval(run, ms);
   });
+  // Push-capable adapters also stream via subscribe(); the poll above remains the periodic resync.
+  const stopSubs = startSubscriptions(adapters, (r) => hub.ingest(r));
   const app = await buildServer(hub, cfg.server.token);
   await app.listen({ host: cfg.server.host, port: cfg.server.port });
   console.log(`sector-001 ${cfg.mode} mode listening on ${cfg.server.host}:${cfg.server.port}`);
-  const stop = async () => { intervals.forEach(clearInterval); clearInterval(pruneTimer); history?.close(); await app.close(); for (const a of adapters) await a.close?.(); process.exit(0); };
+  const stop = async () => { intervals.forEach(clearInterval); stopSubs(); clearInterval(pruneTimer); history?.close(); await app.close(); for (const a of adapters) await a.close?.(); process.exit(0); };
   process.on("SIGINT", stop); process.on("SIGTERM", stop);
 }
 main().catch((e) => { console.error((e as Error).message); process.exit(1); });

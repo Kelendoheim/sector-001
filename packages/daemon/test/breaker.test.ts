@@ -49,3 +49,38 @@ describe("GuardedAdapter", () => {
     t = 6002; await g.poll(); expect(inner.calls).toBe(4);
   });
 });
+
+describe("GuardedAdapter.subscribe", () => {
+  function pushy() {
+    let emit: ((r: Reading) => void) | undefined; let unsubbed = 0;
+    const inner: Adapter = { id: "x", kind: "t", subscribe(e) { emit = e; return () => { unsubbed++; }; } };
+    return { inner, push: (r: Reading) => emit!(r), unsubbed: () => unsubbed };
+  }
+  it("does not expose subscribe when the inner adapter has none", () => {
+    expect(new GuardedAdapter(flaky(["ok"])).subscribe).toBeUndefined();
+  });
+  it("forwards readings, marks adapter.up true once, and unsubscribes the inner adapter", () => {
+    const p = pushy(); const g = new GuardedAdapter(p.inner, { now: () => 5 });
+    const got: Reading[] = [];
+    const off = g.subscribe!((r) => got.push(r));
+    p.push({ source: "x", metric: "m", value: 1, at: 1 });
+    p.push({ source: "x", metric: "m", value: 2, at: 2 });
+    expect(got.filter((r) => r.metric === "m")).toHaveLength(2);
+    expect(got.filter((r) => r.metric === "adapter.up")).toEqual([{ source: "x", metric: "adapter.up", value: true, at: 5 }]);
+    off(); expect(p.unsubbed()).toBe(1);
+  });
+  it("a throwing subscribe yields adapter.up=false without leaking the error text", () => {
+    const inner: Adapter = { id: "x", kind: "t", subscribe() { throw new Error("boom token=SECRET123"); } };
+    const got: Reading[] = [];
+    const off = new GuardedAdapter(inner, { now: () => 0 }).subscribe!((r) => got.push(r));
+    expect(got).toEqual([{ source: "x", metric: "adapter.up", value: false, at: 0 }]);
+    expect(JSON.stringify(got)).not.toContain("SECRET123");
+    expect(() => off()).not.toThrow();
+  });
+  it("a throwing downstream emit or unsubscribe never propagates", () => {
+    const p = pushy(); const g = new GuardedAdapter(p.inner);
+    const off = g.subscribe!(() => { throw new Error("sink"); });
+    expect(() => p.push({ source: "x", metric: "m", value: 1, at: 1 })).not.toThrow();
+    expect(() => off()).not.toThrow();
+  });
+});
