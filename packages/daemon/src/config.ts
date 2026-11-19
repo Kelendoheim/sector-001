@@ -15,6 +15,13 @@ export const Config = z.object({
     /** Required in live mode. Written as ${ENV_NAME} in the YAML. */
     token: z.string().optional(),
   }).default({ host: "127.0.0.1", port: 8001 }),
+  /** SQLite history under data/ (gitignored). retentionDays 0 keeps everything. */
+  history: z.object({
+    enabled: z.boolean().default(true),
+    path: z.string().default("data/history.sqlite"),
+    retentionDays: z.number().min(0).max(3650).default(30),
+    minIntervalMs: z.number().int().min(0).default(10_000),
+  }).default({ enabled: true, path: "data/history.sqlite", retentionDays: 30, minIntervalMs: 10_000 }),
   adapters: z.array(Adapter).default([]),
   rules: z.array(Rule).default([]),
 });
