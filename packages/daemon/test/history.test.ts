@@ -125,6 +125,51 @@ describe("GET /api/history", () => {
   });
 });
 
+describe("GET /api/history/batch", () => {
+  async function start(token?: string, withHistory = true) {
+    const history = withHistory ? mem() : undefined;
+    const hub = new Hub({ mode: token ? "live" : "demo", token, engine: new RulesEngine([]), history });
+    const app = await buildServer(hub, token);
+    closers.push(() => app.close());
+    return { hub, app };
+  }
+  it("requires the token", async () => {
+    const { app } = await start("t".repeat(20));
+    expect((await app.inject({ url: "/api/history/batch?series=s|m" })).statusCode).toBe(401);
+    expect((await app.inject({ url: "/api/history/batch?series=s|m", headers: { authorization: "Bearer " + "t".repeat(20) } })).statusCode).toBe(200);
+  });
+  it("returns each series keyed by source|metric, empty for unknown ones", async () => {
+    const { app, hub } = await start();
+    hub.ingest(r("m", 1, 1000)); hub.ingest(r("m", 2, 2000)); hub.ingest(r("n", 9, 2000));
+    const res = await app.inject({ url: "/api/history/batch?series=s|m,s|n,s|missing&since=1500" });
+    expect(res.statusCode).toBe(200);
+    const j = res.json() as { series: Record<string, { points: number[][] }> };
+    expect(j.series["s|m"]!.points).toEqual([[2000, 2]]);
+    expect(j.series["s|n"]!.points).toEqual([[2000, 9]]);
+    expect(j.series["s|missing"]!.points).toEqual([]);
+  });
+  it("caps the series count at 50 and validates params", async () => {
+    const { app } = await start();
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `s|m${i}`).join(",");
+    expect((await app.inject({ url: `/api/history/batch?series=${many(50)}` })).statusCode).toBe(200);
+    expect((await app.inject({ url: `/api/history/batch?series=${many(51)}` })).statusCode).toBe(400);
+    for (const u of ["/api/history/batch", "/api/history/batch?series=", "/api/history/batch?series=nobar", "/api/history/batch?series=s|m&since=abc", "/api/history/batch?series=s|m&limit=0", `/api/history/batch?series=${"x".repeat(300)}|m`])
+      expect((await app.inject({ url: u })).statusCode, u).toBe(400);
+  });
+  it("applies the same per-series point cap and bucketing as /api/history", async () => {
+    const { app, hub } = await start();
+    for (let i = 0; i < 50; i++) hub.ingest(r("m", i, Date.now() - 50 + i));
+    const j = (await app.inject({ url: "/api/history/batch?series=s|m&limit=10" })).json() as { series: Record<string, { points: unknown[]; truncated: boolean }> };
+    expect(j.series["s|m"]!.points.length).toBeLessThanOrEqual(10);
+    expect(j.series["s|m"]!.truncated).toBe(true);
+    expect((await app.inject({ url: "/api/history/batch?series=s|m&limit=99999999" })).statusCode).toBe(200);
+  });
+  it("503s when history is disabled", async () => {
+    const { app } = await start(undefined, false);
+    expect((await app.inject({ url: "/api/history/batch?series=s|m" })).statusCode).toBe(503);
+  });
+});
+
 describe("history config", () => {
   it("defaults and validation", () => {
     expect(parseConfig("", {}).history).toMatchObject({ enabled: true, retentionDays: 30 });
