@@ -6,7 +6,8 @@ import { buildAdapters } from "./registry.js";
 import { DEFAULT_RULES } from "./default-rules.js";
 import { startSubscriptions } from "./subscribe.js";
 import { HistoryStore } from "./history.js";
-import { resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { ProposalStore } from "./commands/proposals.js";
 import { AuditLog } from "./commands/audit.js";
 import { CommandService } from "./commands/service.js";
 import { Automation } from "./commands/automation.js";
@@ -39,7 +40,7 @@ async function main() {
   const audit = new AuditLog(resolve(root, cfg.audit.path), { secrets: collectSecrets(cfg, process.env), maxBytes: cfg.audit.maxBytes, keep: cfg.audit.keep, hmacKey: process.env.AUDIT_HMAC_KEY || undefined });
   audit.checkIntegrity(); // warns and records audit.integrity if broken; never blocks startup
   const policy = Object.fromEntries(cfg.adapters.filter((c) => c.commands).map((c) => [c.id, c.commands!]));
-  const commands = new CommandService({ mode: cfg.mode, adapters, policy, audit, publish: (m) => hub.publish(m) });
+  const commands = new CommandService({ mode: cfg.mode, adapters, policy, audit, store: new ProposalStore(join(dirname(resolve(root, cfg.audit.path)), "proposals.json")), publish: (m) => hub.publish(m) });
   const automation = new Automation(rules, commands);
   hub.onAlert = (a) => { automation.handle(a).catch((e) => console.error(`[automation] ${(e as Error).message}`)); };
   const sweepTimer = setInterval(() => commands.sweep(), 15_000);
