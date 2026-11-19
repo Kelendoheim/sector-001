@@ -18,4 +18,10 @@ describe("registry: hue", () => {
     expect(() => createAdapter(parseConfig(`adapters:\n  - { id: h, kind: hue, host: "192.0.2.10" }\n`, env).adapters[0]!)).toThrow(/appKey/);
     expect(() => createAdapter(parseConfig(yaml().replace("192.0.2.10", "https://192.0.2.10"), env).adapters[0]!)).toThrow(/bare/);
   });
+  it("commands are declared only when config commands.enabled is true", () => {
+    expect(createAdapter(parseConfig(yaml(), env).adapters[0]!).commands).toBeUndefined();
+    expect(createAdapter(parseConfig(yaml(", commands: { enabled: false }"), env).adapters[0]!).commands).toBeUndefined();
+    const on = buildAdapters(parseConfig(yaml(", commands: { enabled: true, allow: [light.set] }"), env))[0]!;
+    expect(Object.keys(on.commands ?? {}).sort()).toEqual(["group.set", "light.set", "scene.activate"]);
+  });
 });

@@ -11,16 +11,19 @@ import { HueAdapter } from "../src/adapters/hue.js";
 
 const KEY = "fake-hue-app-key-0123456789";
 let dir = ""; let cert = ""; let srv: https.Server; let host = ""; let port = 0;
-const calls: Array<{ method: string; url: string; key: string | undefined }> = [];
+const calls: Array<{ method: string; url: string; key: string | undefined; body?: string }> = [];
+let putMode: "ok" | "errors" | "500" | "403" | "404" | "huge" = "ok";
 const streams = new Set<ServerResponse>();
 let streamConnects = 0;
 
 type Res = Record<string, any>;
 let data: Record<string, Res[]> = {};
 
+const G1 = "11111111-1111-4111-8111-111111111111"; const S1 = "22222222-2222-4222-8222-222222222222";
+const L1 = "33333333-3333-4333-8333-333333333333"; const L2 = "44444444-4444-4444-8444-444444444444"; const L3 = "55555555-5555-4555-8555-555555555555";
 const ref = (rid: string, rtype: string) => ({ rid, rtype });
 const reset = () => {
-  calls.length = 0; streamConnects = 0;
+  calls.length = 0; streamConnects = 0; putMode = "ok";
   data = {
     device: [
       { id: "dev-l1", metadata: { name: "Desk Lamp" }, services: [ref("l1", "light"), ref("z1", "zigbee_connectivity")] },
@@ -41,9 +44,11 @@ const reset = () => {
       { id: "z3", owner: ref("dev-l3", "device"), status: "connected" }, { id: "z4", owner: ref("dev-l4", "device"), status: "connectivity_issue" },
     ],
     room: [
-      { id: "r1", metadata: { name: "Living Room" }, children: [ref("dev-l1", "device"), ref("dev-l2", "device"), ref("dev-l3", "device")], services: [ref("g1", "grouped_light")] },
+      { id: "r1", metadata: { name: "Living Room" }, children: [ref("dev-l1", "device"), ref("dev-l2", "device"), ref("dev-l3", "device")], services: [ref(G1, "grouped_light")] },
       { id: "r2", metadata: { name: "Porch Area" }, children: [ref("dev-l4", "device")], services: [] },
     ],
+    grouped_light: [{ id: G1, on: { on: true }, dimming: { brightness: 50 } }],
+    scene: [{ id: S1, metadata: { name: "Relax" } }],
     zone: [{ id: "zn1", metadata: { name: "Downstairs" }, children: [ref("l1", "light"), ref("l2", "light")], services: [] }],
     motion: [{ id: "m1", owner: ref("dev-s1", "device"), enabled: true, motion: { motion: false, motion_valid: true } }],
     temperature: [{ id: "t1", owner: ref("dev-s1", "device"), temperature: { temperature: 21.46, temperature_valid: true } }],
@@ -64,7 +69,22 @@ beforeAll(async () => {
   srv = https.createServer({ key: readFileSync(join(dir, "k.pem")), cert }, (req, res) => {
     const u = new URL(req.url ?? "/", "https://x");
     const key = req.headers["hue-application-key"] as string | undefined;
-    calls.push({ method: req.method ?? "", url: u.pathname + u.search, key });
+    const chunks: Buffer[] = []; req.on("data", (c: Buffer) => chunks.push(c));
+    const rec = { method: req.method ?? "", url: u.pathname + u.search, key } as { method: string; url: string; key: string | undefined; body?: string };
+    calls.push(rec);
+    if (req.method === "PUT") {
+      req.on("end", () => {
+        rec.body = Buffer.concat(chunks).toString("utf8");
+        if (key !== KEY) { res.writeHead(403); return res.end("{}"); }
+        if (putMode === "403") { res.writeHead(403); return res.end(`{"errors":[{"description":"SECRET-SERVER-TEXT ${KEY}"}]}`); }
+        if (putMode === "404") { res.writeHead(404); return res.end("{}"); }
+        if (putMode === "500") { res.writeHead(500); return res.end("SECRET-SERVER-TEXT"); }
+        if (putMode === "huge") { res.writeHead(200); return res.end("x".repeat(200_000)); }
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(putMode === "errors" ? { errors: [{ description: "SECRET-SERVER-TEXT" }], data: [] } : { errors: [], data: [{ rid: "x", rtype: "light" }] }));
+      });
+      return;
+    }
     const send = (code: number, body: unknown) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
     if (key !== KEY) return send(403, { errors: [{ description: "unauthorized user" }] });
     if (u.pathname === "/eventstream/clip/v2") {
@@ -81,6 +101,8 @@ beforeAll(async () => {
 });
 afterAll(() => { for (const s of streams) s.destroy(); srv.close(); rmSync(dir, { recursive: true, force: true }); });
 
+const puts = () => calls.filter((c) => c.method === "PUT");
+const mkc = (over: object = {}) => mk({ commandsEnabled: true, ...over });
 const mk = (over: object = {}) => new HueAdapter({ id: "hue", host, appKey: KEY, insecureTls: true, now: () => 7, reconnectBaseMs: 20, reconnectMaxMs: 80, ...over });
 const metrics = async (a: HueAdapter) => Object.fromEntries((await a.poll()).map((r) => [r.metric, r.value]));
 
@@ -225,5 +247,139 @@ describe("HueAdapter subscribe (SSE)", () => {
     await until(() => streams.size === 1); stop();
     await until(() => streams.size === 0);
     const n = streamConnects; await new Promise((r) => setTimeout(r, 150)); expect(streamConnects).toBe(n);
+  });
+});
+
+const withUuidLights = () => {
+  data.light = [
+    { id: L1, owner: ref("dev-l1", "device"), metadata: { name: "Desk Lamp" }, on: { on: true }, dimming: { brightness: 80 }, color_temperature: { mirek: 300, mirek_schema: { mirek_minimum: 153, mirek_maximum: 454 } } },
+    { id: L2, owner: ref("dev-l2", "device"), metadata: { name: "Ceiling A" }, on: { on: true }, dimming: { brightness: 40 } },
+    { id: L3, owner: ref("dev-l3", "device"), metadata: { name: "Ceiling B" }, on: { on: false }, dimming: { brightness: 100 } },
+  ];
+};
+
+describe("HueAdapter commands disabled (default)", () => {
+  it("declares no commands, makes only GET requests (poll and stream), and execute refuses without any I/O", async () => {
+    reset(); const a = mk(); const b = new HueAdapter({ id: "h", host, appKey: KEY, insecureTls: true, commandsEnabled: false, reconnectBaseMs: 20 });
+    expect(a.commands).toBeUndefined(); expect(b.commands).toBeUndefined();
+    await a.poll();
+    const stop = b.subscribe(() => undefined); await until(() => streams.size === 1); stop();
+    const before = calls.length;
+    await expect(a.execute("light.set", { id: L1, on: false })).rejects.toThrow(/not enabled/);
+    await expect(a.execute("scene.activate", { sceneId: S1 })).rejects.toThrow(/not enabled/);
+    expect(calls.length).toBe(before);
+    expect(new Set(calls.map((c) => c.method))).toEqual(new Set(["GET"]));
+    expect(calls.some((c) => /grouped_light|scene/.test(c.url))).toBe(false);
+    a.close(); b.close();
+  });
+});
+
+describe("HueAdapter commands enabled", () => {
+  it("declares the three physical commands with schemas", () => {
+    const c = mkc().commands!;
+    expect(Object.keys(c).sort()).toEqual(["group.set", "light.set", "scene.activate"]);
+    expect(Object.values(c).every((s) => s.physical)).toBe(true);
+    expect(c["light.set"]!.risk).toBe("low"); expect(c["group.set"]!.risk).toBe("medium");
+  });
+
+  it("schemas reject bad ids, ranges, extra keys, empty changes, and id+roomName together", () => {
+    const c = mkc().commands!; const ok = (n: string, p: unknown) => c[n]!.paramsSchema.safeParse(p).success;
+    expect(ok("light.set", { id: L1, on: true })).toBe(true);
+    expect(ok("light.set", { roomName: "Living Room", brightness: 0, colorTemp: 153 })).toBe(true);
+    expect(ok("light.set", { id: "../../config", on: true })).toBe(false);
+    expect(ok("light.set", { id: L1 })).toBe(false);
+    expect(ok("light.set", { on: true })).toBe(false);
+    expect(ok("light.set", { id: L1, roomName: "x", on: true })).toBe(false);
+    expect(ok("light.set", { id: L1, brightness: 101 })).toBe(false);
+    expect(ok("light.set", { id: L1, brightness: -1 })).toBe(false);
+    expect(ok("light.set", { id: L1, colorTemp: 152 })).toBe(false);
+    expect(ok("light.set", { id: L1, colorTemp: 501 })).toBe(false);
+    expect(ok("light.set", { id: L1, on: true, extra: 1 })).toBe(false);
+    expect(ok("group.set", { id: G1, on: false })).toBe(true);
+    expect(ok("group.set", { id: G1 })).toBe(false);
+    expect(ok("group.set", { id: "nope", on: true })).toBe(false);
+    expect(ok("scene.activate", { sceneId: S1 })).toBe(true);
+    expect(ok("scene.activate", { sceneId: "x/y" })).toBe(false);
+  });
+
+  it("light.set by id sends one PUT with the key header only and the right body", async () => {
+    reset(); withUuidLights(); const a = mkc(); await a.poll();
+    const r = await a.execute("light.set", { id: L1, on: true, brightness: 30, colorTemp: 250 });
+    expect(r).toEqual({ ok: true, message: "light updated" });
+    expect(puts()).toHaveLength(1);
+    expect(puts()[0]!.url).toBe(`/clip/v2/resource/light/${L1}`); expect(puts()[0]!.key).toBe(KEY);
+    expect(JSON.parse(puts()[0]!.body!)).toEqual({ on: { on: true }, dimming: { brightness: 30 }, color_temperature: { mirek: 250 } });
+    expect(puts().every((c) => !c.url.includes(KEY))).toBe(true);
+  });
+
+  it("light.set by roomName fans out to that room's lights only; unknown or ambiguous names are refused", async () => {
+    reset(); withUuidLights(); const a = mkc();
+    expect(await a.execute("light.set", { roomName: "Living Room", on: false })).toEqual({ ok: true, message: "3 lights updated" });
+    expect(puts().map((c) => c.url).sort()).toEqual([L1, L2, L3].sort().map((i) => `/clip/v2/resource/light/${i}`));
+    const n = puts().length;
+    expect(await a.execute("light.set", { roomName: "Nowhere", on: false })).toMatchObject({ ok: false, message: "unknown room name" });
+    data.room!.push({ id: "r9", metadata: { name: "Living Room" }, children: [], services: [] }); await a.poll();
+    expect(await a.execute("light.set", { roomName: "Living Room", on: false })).toMatchObject({ ok: false, message: expect.stringMatching(/ambiguous/) });
+    expect(puts()).toHaveLength(n);
+  });
+
+  it("refuses ids the bridge did not report and never sends them", async () => {
+    reset(); withUuidLights(); const a = mkc(); await a.poll();
+    const other = "99999999-9999-4999-8999-999999999999";
+    expect(await a.execute("light.set", { id: other, on: true })).toMatchObject({ ok: false, message: "unknown light id" });
+    expect(await a.execute("group.set", { id: other, on: true })).toMatchObject({ ok: false, message: "unknown group id" });
+    expect(await a.execute("scene.activate", { sceneId: other })).toMatchObject({ ok: false, message: "unknown scene id" });
+    expect(await a.execute("light.set", { id: "../x", on: true })).toMatchObject({ ok: false, message: "invalid params" });
+    expect(await a.execute("nope", {})).toMatchObject({ ok: false });
+    expect(puts()).toHaveLength(0);
+  });
+
+  it("colour temperature outside the light's own range, or on a light without it, is refused", async () => {
+    reset(); withUuidLights(); const a = mkc(); await a.poll();
+    expect(await a.execute("light.set", { id: L1, colorTemp: 500 })).toMatchObject({ ok: false, message: expect.stringMatching(/range/) });
+    expect(await a.execute("light.set", { id: L2, colorTemp: 300 })).toMatchObject({ ok: false, message: expect.stringMatching(/support/) });
+    expect(puts()).toHaveLength(0);
+  });
+
+  it("group.set accepts a grouped_light id or a room/zone id and PUTs to the grouped_light", async () => {
+    reset(); const a = mkc(); await a.poll();
+    expect(await a.execute("group.set", { id: G1, on: false })).toEqual({ ok: true, message: "group updated" });
+    expect(await a.execute("group.set", { id: "r1", brightness: 20 })).toMatchObject({ ok: false }); // r1 is not a UUID
+    data.room![0]!.id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"; await a.poll();
+    expect(await a.execute("group.set", { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", brightness: 20 })).toMatchObject({ ok: true });
+    expect(puts().map((c) => c.url)).toEqual([`/clip/v2/resource/grouped_light/${G1}`, `/clip/v2/resource/grouped_light/${G1}`]);
+    expect(JSON.parse(puts()[0]!.body!)).toEqual({ on: { on: false } });
+    expect(JSON.parse(puts()[1]!.body!)).toEqual({ dimming: { brightness: 20 } });
+  });
+
+  it("scene.activate recalls a known scene", async () => {
+    reset(); const a = mkc(); await a.poll();
+    expect(await a.execute("scene.activate", { sceneId: S1 })).toEqual({ ok: true, message: "scene activated" });
+    expect(puts()[0]!.url).toBe(`/clip/v2/resource/scene/${S1}`);
+    expect(JSON.parse(puts()[0]!.body!)).toEqual({ recall: { action: "active" } });
+  });
+
+  it("maps bridge failures to fixed text and never echoes server text, key or address", async () => {
+    reset(); const a = mkc(); await a.poll();
+    for (const mode of ["errors", "500", "403", "404", "huge"] as const) {
+      putMode = mode;
+      const r = await a.execute("scene.activate", { sceneId: S1 });
+      expect(r.ok).toBe(false);
+      const t = JSON.stringify(r); expect(t).not.toContain("SECRET"); expect(t).not.toContain(KEY); expect(t).not.toContain("127.0.0.1");
+    }
+    const dead = new HueAdapter({ id: "h", host: "127.0.0.1:1", appKey: KEY, insecureTls: true, commandsEnabled: true });
+    const r = await dead.execute("scene.activate", { sceneId: S1 });
+    expect(r.ok).toBe(false); expect(JSON.stringify(r)).not.toContain("127.0.0.1");
+  });
+
+  it("times out a silent bridge", async () => {
+    reset(); const a = mkc(); await a.poll();
+    const slow = https.createServer({ key: readFileSync(join(dir, "k.pem")), cert }, (req, res) => { if (req.method === "GET") { res.writeHead(200); res.end('{"data":[]}'); } });
+    await new Promise<void>((r) => slow.listen(0, "127.0.0.1", r));
+    const b = new HueAdapter({ id: "h", host: `127.0.0.1:${(slow.address() as AddressInfo).port}`, appKey: KEY, insecureTls: true, commandsEnabled: true, timeoutMs: 150 });
+    await b.poll(); (b as unknown as { state: Map<string, Map<string, object>> }).state.get("scene")!.set(S1, {});
+    const r = await b.execute("scene.activate", { sceneId: S1 });
+    expect(r).toEqual({ ok: false, message: "bridge timed out" });
+    slow.closeAllConnections(); slow.close(); b.close(); void a;
   });
 });

@@ -57,7 +57,7 @@ export function createAdapter(c: AdapterCfg): Adapter {
       if (c.intervalMs < LITTERROBOT_MIN_INTERVAL_MS) throw new Error(`adapter "${c.id}": litterrobot intervalMs must be at least ${LITTERROBOT_MIN_INTERVAL_MS} (the cloud API is unofficial; poll politely)`);
       return new LitterRobotAdapter({ id: c.id, baseUrl: str("baseUrl"), tokens: new CognitoSrpTokenProvider({ username: str("email")!, password: str("password")!, poolId: WHISKER_POOL_ID, clientId: WHISKER_CLIENT_ID, endpoint: str("cognitoEndpoint") }), minIntervalMs: LITTERROBOT_MIN_INTERVAL_MS });
     }
-    case "hue": { const f = str("caFile"); return new HueAdapter({ id: c.id, host: str("host") ?? "", appKey: str("appKey") ?? "", ca: f ? readFileSync(resolve(findRoot(process.cwd()), f), "utf8") : undefined, insecureTls: c.insecureTls === true }); }
+    case "hue": { const f = str("caFile"); return new HueAdapter({ id: c.id, host: str("host") ?? "", appKey: str("appKey") ?? "", ca: f ? readFileSync(resolve(findRoot(process.cwd()), f), "utf8") : undefined, insecureTls: c.insecureTls === true, commandsEnabled: c.commands?.enabled === true }); }
     case "pihole": return new PiholeAdapter({ id: c.id, baseUrl: str("baseUrl") ?? "", password: str("password"), token: str("token"), apiVersion: c.apiVersion === 5 ? 5 : 6, ...tlsOpts(c, str("caFile")) });
     case "proxmox": return new ProxmoxAdapter({ id: c.id, baseUrl: str("baseUrl") ?? "", tokenId: str("tokenId") ?? "", tokenSecret: str("tokenSecret") ?? "", ...tlsOpts(c, str("caFile")) });
     default: throw new Error(`adapter "${c.id}": unknown kind "${c.kind}"`);

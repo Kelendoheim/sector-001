@@ -13,8 +13,8 @@ Every integration implements the small `Adapter` interface from `packages/core` 
 | `rainbird` | LNK password (`${RAINBIRD_PASSWORD}`) | read | built, fake LNK server only | Status queries only; no irrigation opcodes exist in the code. Crypto follows pyrainbird; untested on a real module. |
 | `meater` | account email and password (env) | read | built, fake server only | Official cloud API, beta. Probes appear only while a cook is running. Poll slowly (at most 2 requests/min). |
 | `litterrobot` | **sign-in NOT implemented** | read | **incomplete** | Unofficial Whisker cloud API. Polling side only, tested on a fake server. Without a `TokenProvider` it reports an actionable error and shows offline. See [litterrobot.md](litterrobot.md). |
-| `hue` | app key (`${HUE_APP_KEY}`, bridge button) | read-only | fake bridge only | REST + SSE; the daemon only polls today, SSE streaming is not driven yet. Self-signed cert: pin with `caFile`. |
+| `hue` | app key (`${HUE_APP_KEY}`, bridge button) | read-only; opt-in commands `light.set`, `group.set`, `scene.activate` | fake bridge only | REST + SSE; the daemon only polls today, SSE streaming is not driven yet. Self-signed cert: pin with `caFile`. |
 | `pihole` | v6 password / app password (`${PIHOLE_PASSWORD}`) or v5 token | read-only | fake server only | v6 session POST/DELETE on /api/auth only. |
 | `proxmox` | API token (`${PROXMOX_TOKEN_SECRET}`) | read-only | fake server only | Self-signed cert on 8006: pin with `caFile`. |
 
-Cloud adapters (`meater`, `litterrobot`) are best-effort and run behind a circuit breaker, so a dead API never stalls the dashboard. Planned after these: command support (Hue, TV) with a UI confirm step and audit log. ecobee is blocked until its developer portal accepts registrations.
+Cloud adapters (`meater`, `litterrobot`) are best-effort and run behind a circuit breaker, so a dead API never stalls the dashboard. Command support: Hue is done (opt-in); TV is planned with a UI confirm step and audit log. ecobee is blocked until its developer portal accepts registrations.

@@ -1,5 +1,6 @@
 import https from "node:https";
-import type { Adapter, Reading } from "@sector-001/core";
+import { z } from "zod";
+import type { Adapter, CommandResult, CommandSpec, Reading } from "@sector-001/core";
 import { isBareHost } from "./lan-http.js";
 import { safeName } from "./unifi.js";
 
@@ -19,13 +20,40 @@ export interface HueOptions {
   reconnectBaseMs?: number; reconnectMaxMs?: number;
   /** The bridge sends keep-alives about every 2 minutes; a stream silent for longer is dropped and reconnected. */
   streamIdleMs?: number;
+  /** Opt-in (config `commands.enabled`). Only when true does the adapter declare commands and ever send a non-GET request. */
+  commandsEnabled?: boolean;
 }
 
 // Hue v2 JSON is untyped and probed defensively field by field; `any` here is deliberate and local.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Res = Record<string, any>;
-const TYPES = ["device", "light", "zigbee_connectivity", "room", "zone", "motion", "temperature", "device_power"] as const;
+const READ_TYPES = ["device", "light", "zigbee_connectivity", "room", "zone", "motion", "temperature", "device_power"] as const;
+/** Extra resources fetched only when commands are enabled, so ids can be checked against what the bridge actually has. */
+const COMMAND_TYPES = ["grouped_light", "scene"] as const;
+const TYPES = [...READ_TYPES, ...COMMAND_TYPES] as const;
 type Type = (typeof TYPES)[number];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_ROOM_LIGHTS = 10;
+const MAX_PUT_RESPONSE = 64 * 1024;
+const Level = z.number().min(0).max(100);
+const LightSet = z.object({
+  id: z.string().regex(UUID).optional(),
+  roomName: z.string().min(1).max(64).optional(),
+  on: z.boolean().optional(),
+  brightness: Level.optional(),
+  /** Colour temperature in mirek (153 = coolest, 500 = warmest). */
+  colorTemp: z.number().int().min(153).max(500).optional(),
+}).strict().refine((p) => (p.id === undefined) !== (p.roomName === undefined), { message: "give exactly one of id or roomName" })
+  .refine((p) => p.on !== undefined || p.brightness !== undefined || p.colorTemp !== undefined, { message: "nothing to change" });
+const GroupSet = z.object({ id: z.string().regex(UUID), on: z.boolean().optional(), brightness: Level.optional() }).strict()
+  .refine((p) => p.on !== undefined || p.brightness !== undefined, { message: "nothing to change" });
+const SceneActivate = z.object({ sceneId: z.string().regex(UUID) }).strict();
+const HUE_COMMANDS: Record<string, CommandSpec> = {
+  "light.set": { name: "light.set", description: "Switch, dim or set colour temperature of one light (id) or every light in a room (roomName)", paramsSchema: LightSet, physical: true, risk: "low" },
+  "group.set": { name: "group.set", description: "Switch or dim a whole room or zone (grouped_light id, or room/zone id)", paramsSchema: GroupSet, physical: true, risk: "medium" },
+  "scene.activate": { name: "scene.activate", description: "Recall a saved Hue scene by id", paramsSchema: SceneActivate, physical: true, risk: "medium" },
+};
+const REFUSED = (why: string): CommandResult => ({ ok: false, message: why });
 const MAX_SSE_BUFFER = 1024 * 1024;
 const TLS_CODES = ["DEPTH_ZERO_SELF_SIGNED_CERT", "SELF_SIGNED_CERT_IN_CHAIN", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "CERT_HAS_EXPIRED", "ERR_TLS_CERT_ALTNAME_INVALID", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY"];
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -39,8 +67,9 @@ function merge(into: Res, patch: Res): Res {
 }
 
 /**
- * Philips Hue bridge, local API v2 (CLIP). STRICTLY READ-ONLY: the only requests are GET of resource lists and the
- * GET event stream. No code path can switch, dim or recolour a light.
+ * Philips Hue bridge, local API v2 (CLIP). By default STRICTLY READ-ONLY: the only requests are GET of resource lists and
+ * the GET event stream. With `commandsEnabled: true` it additionally declares three commands (light.set, group.set,
+ * scene.activate) that PUT to the bridge; without it `commands` is undefined and `execute` refuses before any I/O.
  * Emits counts, averages and levels only; never the application key, bridge address, serials or MACs.
  * Room/zone/device names are the user's own and become metric names (like UniFi device names).
  */
@@ -54,6 +83,9 @@ export class HueAdapter implements Adapter {
   private readonly baseMs: number; private readonly maxMs: number; private readonly idleMs: number;
   private state = new Map<Type, Map<string, Res>>();
   private closed = false;
+  private readonly types: readonly Type[];
+  /** Declared only when the operator enabled commands; otherwise undefined and the adapter is provably GET-only. */
+  readonly commands?: Readonly<Record<string, CommandSpec>>;
   private stops = new Set<() => void>();
 
   constructor(private readonly o: HueOptions) {
@@ -66,6 +98,8 @@ export class HueAdapter implements Adapter {
     this.baseMs = o.reconnectBaseMs ?? 2000; this.maxMs = o.reconnectMaxMs ?? 60_000; this.idleMs = o.streamIdleMs ?? 180_000;
     // With a pinned cert, trust is "this exact certificate", so the name check is skipped (bridges present their own id as CN, not their IP).
     // The chain is still verified against the pinned cert, so any other certificate is rejected.
+    this.types = o.commandsEnabled === true ? TYPES : READ_TYPES;
+    if (o.commandsEnabled === true) this.commands = HUE_COMMANDS;
     this.agent = new https.Agent({ ca: o.ca, rejectUnauthorized: !o.insecureTls, keepAlive: true, ...(o.ca ? { checkServerIdentity: () => undefined } : {}) });
   }
 
@@ -112,9 +146,9 @@ export class HueAdapter implements Adapter {
   }
 
   private async sync(): Promise<void> {
-    const lists = await Promise.all(TYPES.map((t) => this.getList(t)));
+    const lists = await Promise.all(this.types.map((t) => this.getList(t)));
     const next = new Map<Type, Map<string, Res>>();
-    TYPES.forEach((t, i) => next.set(t, new Map(lists[i]!.filter((x) => typeof x.id === "string").map((x) => [x.id as string, x]))));
+    this.types.forEach((t, i) => next.set(t, new Map(lists[i]!.filter((x) => typeof x.id === "string").map((x) => [x.id as string, x]))));
     this.state = next;
   }
 
@@ -190,7 +224,7 @@ export class HueAdapter implements Adapter {
       if (!ev || !Array.isArray(ev.data)) continue;
       for (const item of ev.data as Res[]) {
         const t = item?.type as Type; const id = item?.id;
-        if (!TYPES.includes(t) || typeof id !== "string") continue;
+        if (!this.types.includes(t) || typeof id !== "string") continue;
         const bucket = this.state.get(t) ?? new Map<string, Res>(); this.state.set(t, bucket);
         if (ev.type === "delete") bucket.delete(id);
         else if (ev.type === "add") bucket.set(id, item);
@@ -249,6 +283,100 @@ export class HueAdapter implements Adapter {
     const stop = () => { stopped = true; clearTimeout(timer); timer = undefined; abort?.(); this.stops.delete(stop); };
     this.stops.add(stop);
     return stop;
+  }
+
+  /** One PUT. Resolves with a fixed message on any bridge-side failure; never echoes server text, the key or the address. */
+  private put(type: Type, id: string, body: unknown): Promise<CommandResult> {
+    const payload = Buffer.from(JSON.stringify(body));
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (r: CommandResult) => { if (!settled) { settled = true; resolve(r); } };
+      const req = https.request({
+        agent: this.agent, method: "PUT", hostname: this.hostname, port: this.port, path: `/clip/v2/resource/${type}/${id}`, timeout: this.timeoutMs,
+        headers: { "hue-application-key": this.o.appKey, Accept: "application/json", "Content-Type": "application/json", "Content-Length": payload.length },
+      }, (res) => {
+        const chunks: Buffer[] = []; let n = 0; let big = false;
+        res.on("data", (c: Buffer) => { n += c.length; if (n > MAX_PUT_RESPONSE) { big = true; res.destroy(); } else chunks.push(c); });
+        res.on("error", () => done({ ok: false, message: "bridge connection failed" }));
+        res.on("close", () => {
+          const code = res.statusCode ?? 0;
+          if (big) return done({ ok: false, message: "bridge response too large" });
+          if (code === 401 || code === 403) return done({ ok: false, message: "bridge rejected the application key" });
+          if (code === 404) return done({ ok: false, message: "bridge does not know that resource" });
+          if (code === 429) return done({ ok: false, message: "bridge is busy, try again shortly" });
+          if (code < 200 || code >= 300) return done({ ok: false, message: "bridge reported an error" });
+          try {
+            const j = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { errors?: unknown };
+            if (Array.isArray(j.errors) && j.errors.length > 0) return done({ ok: false, message: "bridge refused the change" });
+          } catch { /* an empty or odd 2xx body counts as success: the status code is the contract */ }
+          done({ ok: true });
+        });
+      });
+      req.on("timeout", () => req.destroy(new Error("bridge timed out")));
+      req.on("error", (e: NodeJS.ErrnoException) => done({ ok: false, message: e.message === "bridge timed out" ? "bridge timed out" : e.code && TLS_CODES.includes(e.code) ? "bridge certificate is not trusted" : "bridge unreachable" }));
+      req.end(payload);
+    });
+  }
+
+  private known(type: Type, id: string): Res | undefined { return this.state.get(type)?.get(id); }
+
+  async execute(name: string, params: unknown): Promise<CommandResult> {
+    if (this.o.commandsEnabled !== true || !this.commands) throw new Error("hue commands are not enabled for this adapter");
+    const spec = this.commands[name];
+    if (!spec) return REFUSED("unknown command");
+    const parsed = spec.paramsSchema.safeParse(params);
+    if (!parsed.success) return REFUSED("invalid params");
+    if (this.state.size === 0) { try { await this.sync(); } catch (e) { return REFUSED(this.fail(e as NodeJS.ErrnoException).message.slice(0, 120)); } }
+    const p = parsed.data as Record<string, unknown>;
+    const lvl = (v: unknown) => (typeof v === "number" ? { dimming: { brightness: v } } : {});
+
+    if (name === "scene.activate") {
+      const id = p.sceneId as string;
+      if (!this.known("scene", id)) return REFUSED("unknown scene id");
+      const r = await this.put("scene", id, { recall: { action: "active" } });
+      return r.ok ? { ok: true, message: "scene activated" } : r;
+    }
+    if (name === "group.set") {
+      const id = p.id as string;
+      let gid: string | undefined = this.known("grouped_light", id) ? id : undefined;
+      if (!gid) {
+        const g = this.known("room", id) ?? this.known("zone", id);
+        const rid = (g?.services as Res[] | undefined)?.find((s) => s?.rtype === "grouped_light")?.rid;
+        if (typeof rid === "string" && this.known("grouped_light", rid)) gid = rid;
+      }
+      if (!gid) return REFUSED("unknown group id");
+      const body = { ...(typeof p.on === "boolean" ? { on: { on: p.on } } : {}), ...lvl(p.brightness) };
+      const r = await this.put("grouped_light", gid, body);
+      return r.ok ? { ok: true, message: "group updated" } : r;
+    }
+    // light.set
+    let ids: string[];
+    if (typeof p.id === "string") {
+      if (!this.known("light", p.id)) return REFUSED("unknown light id");
+      ids = [p.id];
+    } else {
+      const want = String(p.roomName);
+      const rooms = [...(this.state.get("room")?.values() ?? [])].filter((r) => r.metadata?.name === want || safeName(String(r.metadata?.name ?? "")) === want);
+      if (rooms.length === 0) return REFUSED("unknown room name");
+      if (rooms.length > 1) return REFUSED("room name is ambiguous; use a light id");
+      const devs = new Set<string>(((rooms[0]!.children ?? []) as Res[]).filter((c) => c.rtype === "device").map((c) => c.rid));
+      ids = [...(this.state.get("light")?.values() ?? [])].filter((l) => devs.has(l.owner?.rid)).map((l) => l.id as string).sort();
+      if (ids.length === 0) return REFUSED("room has no lights");
+      if (ids.length > MAX_ROOM_LIGHTS) return REFUSED("room has too many lights; use group.set");
+    }
+    if (typeof p.colorTemp === "number") {
+      for (const id of ids) {
+        const ct = this.known("light", id)?.color_temperature as Res | undefined;
+        if (!ct) return REFUSED("light does not support colour temperature");
+        const lo = ct.mirek_schema?.mirek_minimum; const hi = ct.mirek_schema?.mirek_maximum;
+        if ((typeof lo === "number" && p.colorTemp < lo) || (typeof hi === "number" && p.colorTemp > hi)) return REFUSED("colour temperature outside this light's range");
+      }
+    }
+    const body = { ...(typeof p.on === "boolean" ? { on: { on: p.on } } : {}), ...lvl(p.brightness), ...(typeof p.colorTemp === "number" ? { color_temperature: { mirek: p.colorTemp } } : {}) };
+    const rs = await Promise.all(ids.map((id) => this.put("light", id, body)));
+    const bad = rs.filter((r) => !r.ok);
+    if (bad.length === 0) return { ok: true, message: ids.length === 1 ? "light updated" : `${ids.length} lights updated` };
+    return { ok: false, message: ids.length === 1 ? bad[0]!.message! : `${rs.length - bad.length} of ${rs.length} lights updated; ${bad[0]!.message}` };
   }
 
   close() { this.closed = true; for (const s of [...this.stops]) s(); this.agent.destroy(); }
