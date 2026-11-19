@@ -4,6 +4,7 @@ import { SimAdapter } from "./sim.js";
 import { HostAdapter } from "./adapters/host.js";
 import { DockerAdapter } from "./adapters/docker.js";
 import { UnifiAdapter } from "./adapters/unifi.js";
+import { RainbirdAdapter } from "./adapters/rainbird.js";
 import { GuardedAdapter } from "./adapters/breaker.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -26,6 +27,7 @@ export function createAdapter(c: AdapterCfg): Adapter {
         insecureTls: c.insecureTls === true,
       });
     }
+    case "rainbird": return new RainbirdAdapter({ id: c.id, host: str("host") ?? "", password: str("password") ?? "" });
     default: throw new Error(`adapter "${c.id}": unknown kind "${c.kind}"`);
   }
 }
