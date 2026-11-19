@@ -1,8 +1,29 @@
 import https from "node:https";
+import { createHash, X509Certificate } from "node:crypto";
 import { z } from "zod";
 import type { Adapter, CommandResult, CommandSpec, Reading } from "@sector-001/core";
 import { isBareHost } from "./lan-http.js";
 import { safeName } from "./unifi.js";
+
+const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+/** SHA-256 of the first certificate in a PEM, or undefined if it does not parse. */
+export function pinnedFingerprint(pem: string): string | undefined {
+  try { return sha256(new X509Certificate(pem).raw); } catch { return undefined; }
+}
+
+/** https.Agent that accepts exactly one certificate (by SHA-256 of its DER), regardless of chain or name. */
+class PinnedAgent extends https.Agent {
+  constructor(private readonly want: string) { super({ keepAlive: true, rejectUnauthorized: false }); }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Node's createConnection signature is loosely typed
+  override createConnection(options: any, cb?: any): any {
+    const sock = (super.createConnection as (o: unknown, c?: unknown) => import("node:tls").TLSSocket).call(this, options, cb);
+    sock.once("secureConnect", () => {
+      const raw = sock.getPeerCertificate().raw;
+      if (!raw || sha256(raw) !== this.want) sock.destroy(Object.assign(new Error("pin mismatch"), { code: "CERT_PIN_MISMATCH" }));
+    });
+    return sock;
+  }
+}
 
 export interface HueOptions {
   id: string;
@@ -55,7 +76,7 @@ const HUE_COMMANDS: Record<string, CommandSpec> = {
 };
 const REFUSED = (why: string): CommandResult => ({ ok: false, message: why });
 const MAX_SSE_BUFFER = 1024 * 1024;
-const TLS_CODES = ["DEPTH_ZERO_SELF_SIGNED_CERT", "SELF_SIGNED_CERT_IN_CHAIN", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "CERT_HAS_EXPIRED", "ERR_TLS_CERT_ALTNAME_INVALID", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY"];
+const TLS_CODES = ["CERT_PIN_MISMATCH", "DEPTH_ZERO_SELF_SIGNED_CERT", "SELF_SIGNED_CERT_IN_CHAIN", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "CERT_HAS_EXPIRED", "ERR_TLS_CERT_ALTNAME_INVALID", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY"];
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 function merge(into: Res, patch: Res): Res {
@@ -100,7 +121,12 @@ export class HueAdapter implements Adapter {
     // The chain is still verified against the pinned cert, so any other certificate is rejected.
     this.types = o.commandsEnabled === true ? TYPES : READ_TYPES;
     if (o.commandsEnabled === true) this.commands = HUE_COMMANDS;
-    this.agent = new https.Agent({ ca: o.ca, rejectUnauthorized: !o.insecureTls, keepAlive: true, ...(o.ca ? { checkServerIdentity: () => undefined } : {}) });
+    // Trust is "this exact certificate": (1) a self-signed pinned cert verifies as its own CA; (2) a bridge leaf signed by a private CA that
+    // is not in the pinned file cannot chain, so the presented cert's SHA-256 must equal the pinned cert's SHA-256 instead.
+    const want = o.ca && !o.insecureTls ? pinnedFingerprint(o.ca) : undefined;
+    // rejectUnauthorized:false skips Node's identity callback entirely, so the pin is enforced in createConnection on `secureConnect`,
+    // which always runs: a wrong certificate destroys the socket before any request (and the app key header) is written.
+    this.agent = want ? new PinnedAgent(want) : new https.Agent({ ca: o.ca, rejectUnauthorized: !o.insecureTls, keepAlive: true, ...(o.ca ? { checkServerIdentity: () => undefined } : {}) });
   }
 
   private fail(e: NodeJS.ErrnoException): Error {

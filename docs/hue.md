@@ -7,7 +7,7 @@ Status: built and tested against a fake HTTPS+SSE bridge only; not yet run on a 
 ## Setup
 1. Give the bridge a DHCP reservation.
 2. Press the bridge's link button, then within 30 s create an application key yourself (`POST /api` with `{"devicetype":"sector-001#lab","generateclientkey":true}`; the response's `username` is the key). Put it in the gitignored `.env` as `HUE_APP_KEY`. The key is never written to config, logs or readings.
-3. Pin the bridge certificate (`pnpm run pin-cert <host>`, compare the fingerprint) and set `caFile`. `insecureTls: true` exists as a last resort.
+3. Pin the bridge certificate (a real bridge presents a leaf signed by Signify's private CA, so the adapter pins the exact certificate by SHA-256 rather than chaining it; a different certificate is refused before any request is sent) (`pnpm run pin-cert <host>`, compare the fingerprint) and set `caFile`. `insecureTls: true` exists as a last resort.
 4. Add the adapter block from `config/config.example.yaml`, then run `pnpm run doctor`.
 
 ## Metrics
