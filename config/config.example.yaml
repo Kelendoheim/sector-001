@@ -21,6 +21,12 @@ adapters:
   # NOT yet tested on real hardware; verified only against a fake LNK server. Run `pnpm run bridge doctor` on the LAN first.
   # host is the module's LAN address (give it a DHCP reservation). password is the LNK app password, from .env only.
   # - { id: rainbird, kind: rainbird, host: "192.168.1.50", password: "${RAINBIRD_PASSWORD}", intervalMs: 30000 }
+  # Optional irrigation commands (OFF by default; without a commands block the adapter cannot send any write opcode). To enable:
+  #   commands: { enabled: true, allow: [sprinkler.stop, sprinkler.rain-delay, sprinkler.run-zone], rateLimit: { perMinute: 5 } }
+  #   maxRunMinutes: 15   # longest single run; default 15, hard cap 60
+  #   minuteBudget: 45    # total requested run minutes per trailing hour; default 45
+  # run-zone also has a 60 s debounce between starts and always needs the UI confirm. A rule may only start watering with
+  # allowAutomation: true AND allowIrrigation: true. sprinkler.stop is never gated by the debounce or budget.
   # MEATER probe (official cloud API, BETA, read-only). Use your MEATER app login; put MEATER_EMAIL and MEATER_PASSWORD in .env.
   # Probes only appear while the app/Block is connected and a cook is running; no probe is normal. Poll slowly (API asks for <= 2 requests/min).
   # - { id: meater, kind: meater, email: "${MEATER_EMAIL}", password: "${MEATER_PASSWORD}", intervalMs: 30000 }   # optional: baseUrl (tests only)

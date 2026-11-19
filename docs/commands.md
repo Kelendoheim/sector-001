@@ -1,6 +1,6 @@
 # Commands (M5 framework)
 
-Adapters can declare commands. Nothing runs unless the operator opts in per adapter, and every run goes through a confirm step and an append-only audit log. This milestone ships the framework and two harmless `sim` commands; no real-device commands exist yet.
+Adapters can declare commands. Nothing runs unless the operator opts in per adapter, and every run goes through a confirm step and an append-only audit log. This milestone ships the framework and two harmless `sim` commands; Rain Bird adds opt-in `sprinkler.*` commands, see [rainbird.md](rainbird.md).
 
 ## Declaring a command (core)
 ```ts
