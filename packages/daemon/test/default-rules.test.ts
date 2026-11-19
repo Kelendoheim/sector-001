@@ -124,4 +124,12 @@ describe("default rule pack", () => {
     expect(ev(false, 0)).toEqual([]); expect(ev(false, 121_000)).toEqual(["hue-light-unreachable:firing"]);
     expect(ev(true, 130_000)).toEqual(["hue-light-unreachable:resolved"]);
   });
+  it("an unreachable Nanoleaf alerts after 5 min and resolves when it answers", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    const ev = (v: boolean, at: number) => e.evaluate({ source: "nanoleaf", metric: "nanoleaf.online", value: v, at }).map((a) => `${a.ruleId}:${a.state}`);
+    expect(ev(false, 0)).toEqual([]); expect(ev(true, 100_000)).toEqual([]);
+    expect(ev(false, 200_000)).toEqual([]); expect(ev(false, 400_000)).toEqual([]);
+    expect(ev(false, 501_000)).toEqual(["nanoleaf-offline:firing"]);
+    expect(ev(true, 510_000)).toEqual(["nanoleaf-offline:resolved"]);
+  });
 });
