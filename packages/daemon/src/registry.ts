@@ -11,6 +11,7 @@ import { MeaterAdapter } from "./adapters/meater.js";
 import { LitterRobotAdapter } from "./adapters/litterrobot.js";
 import { CognitoSrpTokenProvider } from "./adapters/cognito-srp.js";
 import { HueAdapter } from "./adapters/hue.js";
+import { NanoleafAdapter } from "./adapters/nanoleaf.js";
 import { PiholeAdapter } from "./adapters/pihole.js";
 import { ProxmoxAdapter } from "./adapters/proxmox.js";
 import { GuardedAdapter, type GuardOptions } from "./adapters/breaker.js";
@@ -69,6 +70,7 @@ export function createAdapter(c: AdapterCfg): Adapter {
       return new LitterRobotAdapter({ id: c.id, baseUrl: str("baseUrl"), tokens: new CognitoSrpTokenProvider({ username: str("email")!, password: str("password")!, poolId: WHISKER_POOL_ID, clientId: WHISKER_CLIENT_ID, endpoint: str("cognitoEndpoint") }), minIntervalMs: LITTERROBOT_MIN_INTERVAL_MS });
     }
     case "hue": { const f = str("caFile"); return new HueAdapter({ id: c.id, host: str("host") ?? "", appKey: str("appKey") ?? "", ca: f ? readFileSync(resolve(findRoot(process.cwd()), f), "utf8") : undefined, insecureTls: c.insecureTls === true, commandsEnabled: c.commands?.enabled === true }); }
+    case "nanoleaf": return new NanoleafAdapter({ id: c.id, host: str("host") ?? "", token: str("token") ?? "", commandsEnabled: c.commands?.enabled === true });
     case "pihole": return new PiholeAdapter({ id: c.id, baseUrl: str("baseUrl") ?? "", password: str("password"), token: str("token"), apiVersion: c.apiVersion === 5 ? 5 : 6, ...tlsOpts(c, str("caFile")) });
     case "proxmox": return new ProxmoxAdapter({ id: c.id, baseUrl: str("baseUrl") ?? "", tokenId: str("tokenId") ?? "", tokenSecret: str("tokenSecret") ?? "", ...tlsOpts(c, str("caFile")) });
     default: throw new Error(`adapter "${c.id}": unknown kind "${c.kind}"`);

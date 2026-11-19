@@ -32,6 +32,8 @@ export const DEFAULT_RULES: Rule[] = [
     message: "Remote power cell depleted: {metric} at {value}{unit}", plain: "{source} {metric} is {value}{unit}, below 20% (clears at 30%)" },
   { id: "hue-light-unreachable", metric: "hue.light.*.reachable", when: { op: "==", value: false }, clearWhen: { op: "==", value: true }, forMs: 120000, severity: "caution",
     message: "Illumination node unreachable: {metric}", plain: "{source} {metric} has been unreachable for 2 min (a light switched off at the wall looks like this)" },
+  { id: "nanoleaf-offline", metric: "nanoleaf.online", when: { op: "==", value: false }, clearWhen: { op: "==", value: true }, forMs: 300000, severity: "caution",
+    message: "Ambient panel array out of contact: {source}", plain: "{source} Nanoleaf controller has been unreachable for 5 minutes (clears when it answers again)" },
   { id: "node-ctr-down", metric: "*.container.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",
     message: "Life support offline: {metric}", plain: "{source} {metric} reports down" },
   { id: "ctr-down", metric: "docker.container.*.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",
