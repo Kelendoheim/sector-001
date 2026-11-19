@@ -33,7 +33,12 @@ export const Config = z.object({
     minIntervalMs: z.number().int().min(0).default(10_000),
   }).default({ enabled: true, path: "data/history.sqlite", retentionDays: 30, minIntervalMs: 10_000 }),
   /** Append-only audit trail of commands, under gitignored data/. */
-  audit: z.object({ path: z.string().default("data/audit.log") }).default({ path: "data/audit.log" }),
+  audit: z.object({
+    path: z.string().default("data/audit.log"),
+    /** Rotate the live file at this size; rotated files are audit.log.1 .. audit.log.<keep>. */
+    maxBytes: z.number().int().min(1024).default(5 * 1024 * 1024),
+    keep: z.number().int().min(1).max(100).default(5),
+  }).default({ path: "data/audit.log", maxBytes: 5 * 1024 * 1024, keep: 5 }),
   adapters: z.array(Adapter).default([]),
   rules: z.array(Rule).default([]),
 });

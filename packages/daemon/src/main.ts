@@ -36,7 +36,8 @@ async function main() {
     run();
     return setInterval(run, ms);
   });
-  const audit = new AuditLog(resolve(root, cfg.audit.path), { secrets: collectSecrets(cfg, process.env) });
+  const audit = new AuditLog(resolve(root, cfg.audit.path), { secrets: collectSecrets(cfg, process.env), maxBytes: cfg.audit.maxBytes, keep: cfg.audit.keep, hmacKey: process.env.AUDIT_HMAC_KEY || undefined });
+  audit.checkIntegrity(); // warns and records audit.integrity if broken; never blocks startup
   const policy = Object.fromEntries(cfg.adapters.filter((c) => c.commands).map((c) => [c.id, c.commands!]));
   const commands = new CommandService({ mode: cfg.mode, adapters, policy, audit, publish: (m) => hub.publish(m) });
   const automation = new Automation(rules, commands);
