@@ -28,4 +28,8 @@ adapters:
   # TokenProvider exists this adapter reports an "auth not implemented" error and shows offline. intervalMs must be >= 60000.
   # Put WHISKER_EMAIL and WHISKER_PASSWORD in the gitignored .env (fake example values: you@example.com / not-a-real-password).
   # - { id: litterbox, kind: litterrobot, email: "${WHISKER_EMAIL}", password: "${WHISKER_PASSWORD}", intervalMs: 120000 }
+  # Philips Hue bridge (local API v2, READ-ONLY: GET only; no command can switch or dim a light). Live updates over the SSE event stream, with reconnect.
+  # Press the bridge's link button and create an application key (see docs/hue.md), then put it in the gitignored .env as HUE_APP_KEY.
+  # The bridge has a self-signed certificate: pin it with caFile (pnpm run pin-cert 192.168.1.20), or as a last resort insecureTls: true.
+  # - { id: hue, kind: hue, host: "192.168.1.20", appKey: "${HUE_APP_KEY}", caFile: config/192.168.1.20.pem, intervalMs: 30000 }
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts
