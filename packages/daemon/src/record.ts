@@ -32,6 +32,8 @@ export async function recordAdapter(a: Adapter, cfg: Config, o: RecordOptions): 
     const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error("timed out")), o.timeoutMs ?? 15000); });
     readings = await Promise.race([a.poll(), timeout]);
   } catch (e) {
+    // Deliberately no `cause`: the original error can carry secrets that redact() scrubs from the message.
+    // eslint-disable-next-line preserve-caught-error
     throw new Error(redact((e as Error).message));
   } finally { clearTimeout(timer); }
   const now = (o.now ?? (() => new Date()))();

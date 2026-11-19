@@ -28,10 +28,10 @@ describe("fetchHistory", () => {
 
 describe("fetchHistoryBatch", () => {
   it("makes one request per 50 keys with encoded series and token, returns values by key", async () => {
-    const f = vi.fn(async (_u: string) => new Response(JSON.stringify({ series: { "s a|m": { points: [[1, 10], [2, 20]] } } }), { status: 200 }));
+    const f = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ series: { "s a|m": { points: [[1, 10], [2, 20]] } } }), { status: 200 }));
     const out = await fetchHistoryBatch({ keys: ["s a|m"], since: 5, limit: 60, token: "tk", fetchImpl: f as never });
     expect(out.get("s a|m")).toEqual([10, 20]);
-    expect(f.mock.calls[0]![0]).toBe("/api/history/batch?series=s%20a%7Cm&since=5&limit=60");
+    expect(String(f.mock.calls[0]![0])).toBe("/api/history/batch?series=s%20a%7Cm&since=5&limit=60");
     const keys = Array.from({ length: 120 }, (_, i) => `s|m${i}`);
     const g = vi.fn(async () => new Response(JSON.stringify({ series: {} }), { status: 200 }));
     await fetchHistoryBatch({ keys, since: 0, fetchImpl: g as never });
@@ -46,12 +46,12 @@ describe("fetchHistoryBatch", () => {
 describe("useHistoryPrefill", () => {
   const rd = (metric: string, value: number | string): Reading => ({ source: "sim", metric, value, at: 1 });
   it("fetches all new numeric series in ONE request, once, and merges stored before live", async () => {
-    const f = vi.fn(async (_u: string) => new Response(JSON.stringify({ series: { "sim|node1.cpu.used_pct": { points: [[1, 1], [2, 2]] } } }), { status: 200 }));
+    const f = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ series: { "sim|node1.cpu.used_pct": { points: [[1, 1], [2, 2]] } } }), { status: 200 }));
     let s = reduce(initialState, { type: "snapshot", readings: [rd("node1.cpu.used_pct", 5), rd("node1.memory.used_pct", 6), rd("node1.container.state", "up")], alerts: [] });
     const { result, rerender } = renderHook(({ st }) => useHistoryPrefill(st, { fetchImpl: f as never }), { initialProps: { st: s } });
     await waitFor(() => expect(result.current.merged("sim|node1.cpu.used_pct", [5])).toEqual([1, 2, 5]));
     expect(f).toHaveBeenCalledTimes(1);
-    const url = decodeURIComponent(f.mock.calls[0]![0]);
+    const url = decodeURIComponent(String(f.mock.calls[0]![0]));
     expect(url).toContain("sim|node1.cpu.used_pct,sim|node1.memory.used_pct");
     expect(url).not.toContain("container");
     s = reduce(s, { type: "reading", reading: rd("node1.cpu.used_pct", 7) });

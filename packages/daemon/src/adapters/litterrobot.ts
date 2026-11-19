@@ -115,7 +115,7 @@ export class LitterRobotAdapter implements Adapter {
         body: JSON.stringify({ query, variables }),
       });
     } catch (e) {
-      throw new Error(`Litter-Robot cloud unreachable (${(e as { cause?: { code?: string } }).cause?.code ?? (e as Error).name})`);
+      throw new Error(`Litter-Robot cloud unreachable (${(e as { cause?: { code?: string } }).cause?.code ?? (e as Error).name})`, { cause: e });
     }
     if (res.status === 401 || res.status === 403) { this.o.tokens.invalidate?.(); throw new Error("Litter-Robot cloud rejected the login token (expired or wrong account); sign-in will be retried"); }
     if (res.status === 429) {

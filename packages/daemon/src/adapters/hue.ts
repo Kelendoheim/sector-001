@@ -21,6 +21,8 @@ export interface HueOptions {
   streamIdleMs?: number;
 }
 
+// Hue v2 JSON is untyped and probed defensively field by field; `any` here is deliberate and local.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Res = Record<string, any>;
 const TYPES = ["device", "light", "zigbee_connectivity", "room", "zone", "motion", "temperature", "device_power"] as const;
 type Type = (typeof TYPES)[number];
@@ -244,7 +246,7 @@ export class HueAdapter implements Adapter {
       }
     };
     void loop();
-    const stop = () => { stopped = true; clearTimeout(timer); timer && (timer = undefined); abort?.(); this.stops.delete(stop); };
+    const stop = () => { stopped = true; clearTimeout(timer); timer = undefined; abort?.(); this.stops.delete(stop); };
     this.stops.add(stop);
     return stop;
   }

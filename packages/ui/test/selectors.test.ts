@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Reading } from "@sector-001/core";
-import { initialState, reduce, selectNodes, selectContainers, selectAdapters, selectNetwork, selectMedia, selectIrrigation, selectCooks, selectLitterRobot } from "../src/lib/store.js";
+import { initialState, reduce, selectNodes, selectContainers, selectAdapters, selectNetwork, selectMedia, selectIrrigation, selectLitterRobot } from "../src/lib/store.js";
 
 const rd = (source: string, metric: string, value: number | string | boolean): Reading => ({ source, metric, value, at: 1 });
 const feed = (rs: Reading[]) => rs.reduce((s, r) => reduce(s, { type: "reading", reading: r }), initialState);
