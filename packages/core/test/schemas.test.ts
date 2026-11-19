@@ -26,3 +26,14 @@ describe("core schemas", () => {
     expect(AlertEvent.safeParse(noPlain).success).toBe(false);
   });
 });
+
+describe("command contract", () => {
+  it("accepts command events and rules with automation flags", async () => {
+    const { ServerMessage, Rule } = await import("../src/index.js");
+    expect(ServerMessage.safeParse({ type: "command", event: "proposed", id: "x", adapter: "sim", command: "ping", at: 1 }).success).toBe(true);
+    expect(ServerMessage.safeParse({ type: "command", event: "bogus", id: "x", adapter: "sim", command: "ping", at: 1 }).success).toBe(false);
+    const r = Rule.parse({ id: "r", metric: "m", when: { op: ">", value: 1 }, severity: "info", message: "m", command: { adapter: "sim", command: "ping" }, allowAutomation: true });
+    expect(r.allowAutomation).toBe(true);
+    expect(Rule.parse({ id: "r", metric: "m", when: { op: ">", value: 1 }, severity: "info", message: "m" }).allowAutomation).toBeUndefined();
+  });
+});
