@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd agent TEMPLATE for the Roborock sidecar on macOS. Paths are fake: edit before use. Run as YOUR user, not root.
+
+  Setup:
+    python3 -m venv ~/roborock-sidecar/venv
+    ~/roborock-sidecar/venv/bin/pip install -r requirements.txt   (add the hash-enforcing flag, see docs/roborock.md)
+    ~/roborock-sidecar/venv/bin/pip install . (without dependencies, see docs/roborock.md)
+    mkdir -p -m 700 ~/Library/Application\ Support/roborock-sidecar
+    ~/roborock-sidecar/venv/bin/roborock-login            # interactive, you type the emailed code
+    # Token file, mode 600, one line:  ROBOROCK_SIDECAR_TOKEN=<random 32+ chars>
+    install -m 600 /dev/null ~/.config/roborock-sidecar.env
+  launchd cannot read an env file itself, so the wrapper script below sources it. Keep the token OUT of this plist
+  (plists are world-readable by default and show up in `launchctl print`).
+
+  Wrapper (~/roborock-sidecar/run.sh, chmod 700):
+    #!/bin/sh
+    set -a; . "$HOME/.config/roborock-sidecar.env"; set +a
+    exec "$HOME/roborock-sidecar/venv/bin/roborock-sidecar"
+
+  Load:   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.roborock-sidecar.plist
+  Unload: launchctl bootout gui/$(id -u)/com.example.roborock-sidecar
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.example.roborock-sidecar</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/example/roborock-sidecar/run.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>ROBOROCK_SIDECAR_HOST</key><string>127.0.0.1</string>
+    <key>ROBOROCK_SIDECAR_PORT</key><string>8008</string>
+    <key>ROBOROCK_STATE_DIR</key><string>/Users/example/Library/Application Support/roborock-sidecar</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <!-- Restart on crash only, and throttle: never hammer the vendor cloud. -->
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>ThrottleInterval</key><integer>60</integer>
+  <key>Umask</key><integer>63</integer> <!-- 0077 -->
+  <key>StandardOutPath</key><string>/Users/example/Library/Logs/roborock-sidecar.log</string>
+  <key>StandardErrorPath</key><string>/Users/example/Library/Logs/roborock-sidecar.log</string>
+</dict>
+</plist>

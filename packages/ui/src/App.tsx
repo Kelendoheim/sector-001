@@ -9,6 +9,8 @@ import { HuePanel } from "./components/HuePanel.js";
 import { selectPihole, selectProxmox } from "./lib/infra.js";
 import { NanoleafPanel } from "./components/NanoleafPanel.js";
 import { PiholePanel } from "./components/PiholePanel.js";
+import { RoborockPanel } from "./components/RoborockPanel.js";
+import { selectRoborock } from "./lib/roborock.js";
 import { ProxmoxPanel } from "./components/ProxmoxPanel.js";
 import { CommandPanel } from "./components/CommandConfirm.js";
 import { AuditLog as CommandAudit } from "./components/AuditLog.js";
@@ -44,7 +46,7 @@ export function Dashboard({ state, merged = (_k, live) => live }: { state: State
   const irr = selectIrrigation(state);
   const cooks = selectCooks(state);
   const litter = selectLitterRobot(state);
-  const pihole = selectPihole(state); const pve = selectProxmox(state);
+  const pihole = selectPihole(state); const pve = selectProxmox(state); const roborock = selectRoborock(state);
   const hasNet = [...state.readings.values()].some((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."));
   const active = [...state.active.values()];
   const src = [...state.readings.values()].find((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."))?.source ?? "sim";
@@ -207,6 +209,7 @@ export function Dashboard({ state, merged = (_k, live) => live }: { state: State
         <NanoleafPanel state={state} />
         {pihole ? <PiholePanel views={pihole} /> : null}
         {pve ? <ProxmoxPanel view={pve} /> : null}
+        {roborock ? <RoborockPanel views={roborock} /> : null}
         {adapters.length > 0 ? (
           <section aria-labelledby="int-h">
             <h2 id="int-h">Integrations</h2>

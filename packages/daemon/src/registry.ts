@@ -14,12 +14,14 @@ import { HueAdapter } from "./adapters/hue.js";
 import { NanoleafAdapter } from "./adapters/nanoleaf.js";
 import { PiholeAdapter } from "./adapters/pihole.js";
 import { ProxmoxAdapter } from "./adapters/proxmox.js";
+import { RoborockAdapter, RoborockGuard } from "./adapters/roborock.js";
 import { GuardedAdapter, type GuardOptions } from "./adapters/breaker.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { findRoot } from "./paths.js";
 
 const LITTERROBOT_MIN_INTERVAL_MS = 60_000;
+const ROBOROCK_MIN_INTERVAL_MS = 30_000;
 // Whisker's Cognito pool and public app client (no client secret), from pylitterbot session.py (base64 there; decoded here).
 const WHISKER_POOL_ID = "us-east-1_rjhNnZVAm";
 const WHISKER_CLIENT_ID = "4552ujeu3aic90nf8qn53levmn";
@@ -73,6 +75,11 @@ export function createAdapter(c: AdapterCfg): Adapter {
     case "nanoleaf": return new NanoleafAdapter({ id: c.id, host: str("host") ?? "", token: str("token") ?? "", commandsEnabled: c.commands?.enabled === true });
     case "pihole": return new PiholeAdapter({ id: c.id, baseUrl: str("baseUrl") ?? "", password: str("password"), token: str("token"), apiVersion: c.apiVersion === 5 ? 5 : 6, ...tlsOpts(c, str("caFile")) });
     case "proxmox": return new ProxmoxAdapter({ id: c.id, baseUrl: str("baseUrl") ?? "", tokenId: str("tokenId") ?? "", tokenSecret: str("tokenSecret") ?? "", ...tlsOpts(c, str("caFile")) });
+    case "roborock": {
+      // Python sidecar on loopback (sidecar/roborock). intervalMs >= 30 s: the sidecar caches for 60 s and the vendor cloud rate-limits.
+      if (c.intervalMs < ROBOROCK_MIN_INTERVAL_MS) throw new Error(`adapter "${c.id}": roborock intervalMs must be at least ${ROBOROCK_MIN_INTERVAL_MS}`);
+      return new RoborockAdapter({ id: c.id, baseUrl: str("baseUrl") ?? "http://127.0.0.1:8008", token: str("token") ?? "" });
+    }
     default: throw new Error(`adapter "${c.id}": unknown kind "${c.kind}"`);
   }
 }
@@ -82,5 +89,9 @@ const guardOptions = (kind: string): GuardOptions => kind === "litterrobot" ? { 
 
 export function buildAdapters(cfg: Config, guard = true): Adapter[] {
   const list = cfg.adapters.length === 0 && cfg.mode === "demo" ? [{ id: "sim", kind: "sim", intervalMs: 2000 } as AdapterCfg] : cfg.adapters;
-  return list.map((c) => { const a = createAdapter(c); return guard && c.kind !== "sim" ? new GuardedAdapter(a, guardOptions(c.kind)) : a; });
+  return list.map((c) => {
+    const a = createAdapter(c);
+    if (!guard || c.kind === "sim") return a;
+    return a instanceof RoborockAdapter ? new RoborockGuard(a) : new GuardedAdapter(a, guardOptions(c.kind));
+  });
 }

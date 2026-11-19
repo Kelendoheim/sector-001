@@ -5,7 +5,7 @@ A self-hosted telemetry and automation dashboard for a home network and server l
 Fan project. Not affiliated with, or endorsed by, Paramount or CBS. No Star Trek assets, fonts or trademarks are used; the visual style is original CSS.
 
 ## Status
-Milestones 1 to 3 (adapters) are merged: daemon (rules engine with hysteresis, token-authed HTTP + WebSocket), a React interface with a small LCARS-inspired component set, and the adapters below. Only `sim`, `host` and `docker` have run against real systems; the rest are tested against fake local servers and have **not** been run on real hardware. `litterrobot` is incomplete: its sign-in is not implemented (see `docs/litterrobot.md`). `nanoleaf` (read-only, opt-in commands; see `docs/nanoleaf.md`) is built the same way. `hue`, `pihole` and `proxmox` (read-only) are merged but, like the rest, untested on real hardware.
+Milestones 1 to 3 (adapters) are merged: daemon (rules engine with hysteresis, token-authed HTTP + WebSocket), a React interface with a small LCARS-inspired component set, and the adapters below. Only `sim`, `host` and `docker` have run against real systems; the rest are tested against fake local servers and have **not** been run on real hardware. `litterrobot` is incomplete: its sign-in is not implemented (see `docs/litterrobot.md`). `nanoleaf` (read-only, opt-in commands; see `docs/nanoleaf.md`) is built the same way. `hue`, `pihole` and `proxmox` (read-only) are merged but, like the rest, untested on real hardware. `roborock` (read-only status and consumables) talks to a small loopback Python sidecar in `sidecar/roborock`; see `docs/roborock.md`. It is tested against fakes only and needs a one-time interactive login by you.
 
 ## Adapters
 | Adapter | What it reads | Status |
