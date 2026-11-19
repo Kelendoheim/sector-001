@@ -8,13 +8,9 @@ import type { Adapter, Reading } from "@sector-001/core";
  * Strictly read-only: only GraphQL `query` documents are sent. Emits six numbers/strings per robot and nothing
  * identifying: never the pet name, weight, serial, user id or account email.
  *
- * KNOWN GAP (honest): the AUTH HALF IS NOT IMPLEMENTED. Whisker logs in through AWS Cognito USER_SRP_AUTH
- * (pycognito/warrant), with a pool id and client id embedded in pylitterbot. Faithfully reimplementing SRP-6a
- * with Cognito's HKDF/HMAC variant, token refresh and device handling was judged too heavy and too easy to
- * get subtly wrong without a live account to test against. So this adapter takes a `TokenProvider` that returns a
- * valid Cognito ID token; the shipped default (`NotImplementedTokenProvider`) throws an actionable error.
- * The polling side is tested against a fake local server only; it has NOT been run against the real service.
- * To close the gap, implement `TokenProvider` (e.g. SRP via amazon-cognito-identity-js) and pass it in the registry.
+ * AUTH: the registry supplies `CognitoSrpTokenProvider` (adapters/cognito-srp.ts): Cognito USER_SRP_AUTH + refresh,
+ * verified offline against pycognito vectors and a fake Cognito server, NOT yet against the real service. The polling
+ * side is likewise tested against a fake local server only.
  */
 export interface TokenProvider {
   /** A currently valid Cognito ID token (JWT) for the Whisker account. */
@@ -23,6 +19,7 @@ export interface TokenProvider {
   invalidate?(): void;
 }
 
+/** Fallback/placeholder provider (no longer used by the registry). Kept for tests and embedding. */
 export class NotImplementedTokenProvider implements TokenProvider {
   async getIdToken(): Promise<string> {
     throw new Error("Litter-Robot auth is not implemented yet: Whisker login uses Cognito SRP, which this project has not reimplemented. Supply a TokenProvider (see the header of adapters/litterrobot.ts and docs/litterrobot.md); credentials in WHISKER_EMAIL/WHISKER_PASSWORD are read but not yet used to sign in");

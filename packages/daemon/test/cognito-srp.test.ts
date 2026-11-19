@@ -66,7 +66,7 @@ const jwt = (kind: string, seq: number, exp: number) => `${b64u({ alg: "none" })
 
 function addUser(f: Fake, email: string, password: string, id = INTERNAL_ID) {
   const salt = crypto.randomBytes(16);
-  const x = bn(sha(salt, sha(Buffer.from(`${POOL_NAME}${id}:${password}`))));
+  const x = bn(sha(sbytes(bn(salt)), sha(Buffer.from(`${POOL_NAME}${id}:${password}`)))); // salt is hashed in padded (sign-safe) form, as Cognito does
   f.users.set(email, { salt, v: modpow(G, x, N), id });
 }
 function reply(res: http.ServerResponse, code: number, body: unknown) { res.writeHead(code, { "content-type": "application/x-amz-json-1.1" }); res.end(typeof body === "string" ? body : JSON.stringify(body)); }
@@ -91,7 +91,7 @@ function handle(f: Fake, req: http.IncomingMessage, res: http.ServerResponse, ra
     const A = BigInt("0x" + p.SRP_A); if (A % N === 0n) return notAuth(res);
     const b = bn(crypto.randomBytes(64)); const B = (K * u.v + modpow(G, b, N)) % N;
     const secret = crypto.randomBytes(48).toString("base64"); f.pending.set(secret, { A, B, b, id: u.id, user: p.USERNAME });
-    return reply(res, 200, { ChallengeName: "PASSWORD_VERIFIER", ChallengeParameters: { USER_ID_FOR_SRP: u.id, USERNAME: u.id, SALT: u.salt.toString("hex"), SRP_B: B.toString(16), SECRET_BLOCK: secret } });
+    return reply(res, 200, { ChallengeName: "PASSWORD_VERIFIER", ChallengeParameters: { USER_ID_FOR_SRP: u.id, USERNAME: u.id, SALT: bn(u.salt).toString(16), SRP_B: B.toString(16), SECRET_BLOCK: secret } });
   }
   if (target === "AWSCognitoIdentityProviderService.RespondToAuthChallenge" && body.ChallengeName === "PASSWORD_VERIFIER") {
     const r = body.ChallengeResponses ?? {}; const st = f.pending.get(r.PASSWORD_CLAIM_SECRET_BLOCK);
