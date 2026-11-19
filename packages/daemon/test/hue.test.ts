@@ -73,7 +73,7 @@ beforeAll(async () => {
       res.on("close", () => streams.delete(res)); return;
     }
     const m = /^\/clip\/v2\/resource\/([a-z_]+)$/.exec(u.pathname);
-    if (m && m[1] in data) return send(200, { errors: [], data: data[m[1]!] });
+    if (m && m[1]! in data) return send(200, { errors: [], data: data[m[1]!] });
     send(404, { errors: [{ description: "nope" }] });
   });
   await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
@@ -202,11 +202,11 @@ describe("HueAdapter subscribe (SSE)", () => {
   });
 
   it("reconnects with backoff after the stream drops, resyncing state", async () => {
-    reset(); const a = mk(); const got: Reading[] = [];
+    await until(() => streams.size === 0); reset(); const a = mk(); const got: Reading[] = [];
     const stop = a.subscribe((r) => got.push(r));
     try {
       await until(() => streams.size === 1);
-      data.light[1].on.on = false;                  // change while disconnected
+      data.light![1]!.on.on = false;                  // change while disconnected
       for (const s of [...streams]) s.destroy();
       await until(() => streamConnects >= 2 && streams.size === 1);
       await until(() => got.some((r) => r.metric === "hue.room.Living-Room.lights_on" && r.value === 1));
