@@ -26,7 +26,7 @@ class TvError extends Error {}
 const E = {
   unreachable: "TV unreachable (is it on, with network standby enabled?)",
   cert: "TV certificate is not trusted (set caFile or insecureTls: true for the TV's self-signed cert)",
-  unauthorized: "TV refused the pairing token (re-pair with `pnpm run bridge tv-pair <host>` and update SAMSUNG_TV_TOKEN)",
+  unauthorized: "TV refused the pairing token (re-pair with `pnpm run tv-pair <host>` and update SAMSUNG_TV_TOKEN)",
   timeout: "TV did not answer in time",
   closed: "TV closed the connection",
 } as const;
@@ -65,7 +65,7 @@ function openChannel(o: { host: string; port: number; token?: string; appName: s
     };
     const timer = setTimeout(() => finish(new TvError(E.timeout)), o.timeoutMs);
     ws.on("message", (d) => {
-      let m: { event?: unknown; data?: { token?: unknown } } = {};
+      let m: { event?: unknown; data?: { token?: unknown } };
       try { m = JSON.parse(String(d)); } catch { return; }
       if (m.event === "ms.channel.connect") finish(undefined, { ws, token: typeof m.data?.token === "string" ? m.data.token : undefined });
       else if (m.event === "ms.channel.unauthorized" || m.event === "ms.channel.timeOut") finish(new TvError(E.unauthorized));
@@ -103,7 +103,7 @@ export class SamsungTvAdapter implements Adapter {
     if (!isBareHost(o.host)) throw new Error("Samsung TV host must be a bare host or IP address, without http:// or a path");
     this.host = o.host; this.port = o.port ?? 8001; this.timeoutMs = o.timeoutMs ?? 4000; this.now = o.now ?? Date.now;
     if (o.commandsEnabled) {
-      if (!o.token) throw new Error("Samsung TV commands need a pairing token: run `pnpm run bridge tv-pair <host>`, put it in .env as SAMSUNG_TV_TOKEN and set token: \"${SAMSUNG_TV_TOKEN}\"");
+      if (!o.token) throw new Error("Samsung TV commands need a pairing token: run `pnpm run tv-pair <host>`, put it in .env as SAMSUNG_TV_TOKEN and set token: \"${SAMSUNG_TV_TOKEN}\"");
       if (o.mac !== undefined && !MAC_RE.test(o.mac)) throw new Error("Samsung TV mac must look like AA:BB:CC:DD:EE:FF");
       this.cmd = { token: o.token, mac: o.mac, controlPort: o.controlPort ?? 8002, broadcast: o.broadcast ?? "255.255.255.255", wolPort: o.wolPort ?? 9, appName: o.appName ?? "Sector 001", keyGapMs: o.keyGapMs ?? 120, ca: o.ca, insecureTls: o.insecureTls };
       const keyNames = z.enum(KEY_NAMES);
@@ -162,7 +162,7 @@ export class SamsungTvAdapter implements Adapter {
       s.once("error", () => { s.close(); reject(new TvError("could not send the Wake-on-LAN packet")); });
       s.bind(0, () => {
         try { s.setBroadcast(true); } catch { /* loopback targets do not need it */ }
-        s.send(pkt, c.wolPort, c.broadcast, (err) => { s.close(); err ? reject(new TvError("could not send the Wake-on-LAN packet")) : resolve(); });
+        s.send(pkt, c.wolPort, c.broadcast, (err) => { s.close(); if (err) reject(new TvError("could not send the Wake-on-LAN packet")); else resolve(); });
       });
     });
   }

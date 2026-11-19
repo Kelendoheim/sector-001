@@ -1,6 +1,6 @@
 # Commands (M5 framework)
 
-Adapters can declare commands. Nothing runs unless the operator opts in per adapter, and every run goes through a confirm step and an append-only audit log. This milestone ships the framework and two harmless `sim` commands; no real-device commands exist yet.
+Adapters can declare commands. Nothing runs unless the operator opts in per adapter, and every run goes through a confirm step and an append-only audit log. This milestone ships the framework, two harmless `sim` commands, and opt-in Samsung TV and Cast commands (see [samsung-cast-commands.md](samsung-cast-commands.md)).
 
 ## Declaring a command (core)
 ```ts

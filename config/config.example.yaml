@@ -14,9 +14,18 @@ adapters:
   # Samsung TV (2016+ Tizen). Read-only: one GET of http://<host>:8001/api/v2/, no pairing. Emits online / power (on, standby, off).
   # A TV in deep standby does not answer and reads as "off". Turn on Settings > General > Network > Expert Settings > Power On with Mobile for standby reporting.
   # - { id: tv, kind: samsung-tv, host: 192.168.1.60, intervalMs: 15000 }
+  # Optional TV COMMANDS (off unless commands.enabled; see docs/samsung-cast-commands.md). One-time: `pnpm run tv-pair 192.168.1.60 --insecure`,
+  # accept the prompt on the TV, put the printed SAMSUNG_TV_TOKEN=... in .env. Keys are allow-listed; power-on is Wake-on-LAN to `mac`.
+  # The TV cert is self-signed: insecureTls: true (LAN only) or pin it with caFile (pnpm run pin-cert 192.168.1.60 8002).
+  # - { id: tv, kind: samsung-tv, host: 192.168.1.60, token: "${SAMSUNG_TV_TOKEN}", mac: "AA:BB:CC:DD:EE:FF", insecureTls: true,
+  #     commands: { enabled: true, allow: [tv.key, tv.volume, tv.power-on, tv.power-off], rateLimit: { perMinute: 20 } } }
   # Google Cast (Chromecast, Nest Hub). Read-only, static list; label is yours (only the label is shown, never the device name/IP/MAC).
   # Polls http://<host>:8008/setup/eureka_info. Emits online and a generic type (chromecast | hub).
   # - { id: cast, kind: cast, intervalMs: 15000, devices: [ { host: 192.168.1.50, label: Living room }, { host: 192.168.1.51, label: Kitchen } ] }
+  # Optional Cast COMMANDS (CastV2 over TLS 8009, no auth/pairing; off unless commands.enabled). `device` in params is the label
+  # with unsafe characters replaced by "-" (Living room -> Living-room).
+  # - { id: cast, kind: cast, devices: [ { host: 192.168.1.50, label: Living room } ],
+  #     commands: { enabled: true, allow: [cast.set-volume, cast.mute, cast.stop], rateLimit: { perMinute: 20 } } }
   # Rain Bird LNK WiFi module (local, READ-ONLY: status queries only; no irrigation commands exist in the code).
   # NOT yet tested on real hardware; verified only against a fake LNK server. Run `pnpm run bridge doctor` on the LAN first.
   # host is the module's LAN address (give it a DHCP reservation). password is the LNK app password, from .env only.

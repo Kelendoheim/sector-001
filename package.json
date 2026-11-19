@@ -17,6 +17,7 @@
     "doctor": "pnpm --filter @sector-001/daemon bridge doctor",
     "record": "pnpm --filter @sector-001/daemon bridge record",
     "pin-cert": "pnpm --filter @sector-001/daemon bridge pin-cert",
+    "tv-pair": "pnpm --filter @sector-001/daemon bridge tv-pair",
     "lint": "eslint ."
   },
   "devDependencies": {
