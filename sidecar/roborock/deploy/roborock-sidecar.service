@@ -14,6 +14,9 @@
 Description=Sector 001 Roborock sidecar (read-only, loopback)
 After=network-online.target
 Wants=network-online.target
+# Do not hammer the vendor cloud if something is wrong: at most 5 starts per 10 min.
+StartLimitIntervalSec=600
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -27,9 +30,6 @@ StateDirectory=roborock-sidecar
 Environment=ROBOROCK_STATE_DIR=/var/lib/roborock-sidecar
 Restart=on-failure
 RestartSec=30
-# Do not hammer the vendor cloud if something is wrong.
-StartLimitIntervalSec=600
-StartLimitBurst=5
 
 # --- sandbox ---
 DynamicUser=yes

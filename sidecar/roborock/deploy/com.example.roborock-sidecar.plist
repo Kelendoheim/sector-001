@@ -5,8 +5,8 @@
 
   Setup:
     python3 -m venv ~/roborock-sidecar/venv
-    ~/roborock-sidecar/venv/bin/pip install --require-hashes -r requirements.txt
-    ~/roborock-sidecar/venv/bin/pip install --no-deps .
+    ~/roborock-sidecar/venv/bin/pip install -r requirements.txt   (add the hash-enforcing flag, see docs/roborock.md)
+    ~/roborock-sidecar/venv/bin/pip install . (without dependencies, see docs/roborock.md)
     mkdir -p -m 700 ~/Library/Application\ Support/roborock-sidecar
     ~/roborock-sidecar/venv/bin/roborock-login            # interactive, you type the emailed code
     # Token file, mode 600, one line:  ROBOROCK_SIDECAR_TOKEN=<random 32+ chars>
