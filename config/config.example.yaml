@@ -11,4 +11,8 @@ adapters:
   # UniFi Network (official local API, read-only). Create the key in UniFi Network > Settings > Integrations.
   # Then pin the console certificate once:  pnpm run pin-cert 192.168.1.1   (compare the printed fingerprint with your console)
   # - { id: unifi, kind: unifi, baseUrl: "https://192.168.1.1", apiKey: "${UNIFI_API_KEY}", caFile: config/192.168.1.1.pem, site: Default, intervalMs: 10000 }
+  # Litter-Robot 4 (Whisker cloud). UNOFFICIAL, best-effort, read-only. Sign-in is NOT implemented yet (see docs/litterrobot.md): until a
+  # TokenProvider exists this adapter reports an "auth not implemented" error and shows offline. intervalMs must be >= 60000.
+  # Put WHISKER_EMAIL and WHISKER_PASSWORD in the gitignored .env (fake example values: you@example.com / not-a-real-password).
+  # - { id: litterbox, kind: litterrobot, email: "${WHISKER_EMAIL}", password: "${WHISKER_PASSWORD}", intervalMs: 120000 }
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts
