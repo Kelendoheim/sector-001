@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HostAdapter, parseCpu, parseMem } from "../src/adapters/host.js";
+import { HostAdapter, parseCpu, parseMem, parseVmStat } from "../src/adapters/host.js";
 
 const STAT1 = "cpu  1000 0 500 8000 100 0 50 0 0 0\ncpu0 1 2 3\n";
 const STAT2 = "cpu  1300 0 700 8400 100 0 50 0 0 0\n";
@@ -46,5 +46,36 @@ describe("HostAdapter", () => {
   });
   it("propagates read failures so the supervisor can open the breaker", async () => {
     await expect(mk({ read: async () => { throw new Error("EACCES"); } }).poll()).rejects.toThrow("EACCES");
+  });
+});
+
+const VM = `Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                               10000.
+Pages active:                            200000.
+Pages inactive:                           90000.
+Pages speculative:                         5000.
+Pages purgeable:                           5000.
+`;
+describe("macOS host metrics", () => {
+  it("parseVmStat counts free+inactive+speculative+purgeable as available", () => {
+    // total 16384 * 400000 pages; available = 110000 pages -> used 72.5%
+    expect(parseVmStat(VM, 16384 * 400000)).toBe(72.5);
+    expect(() => parseVmStat("garbage", 1)).toThrow();
+    expect(() => parseVmStat(VM, 0)).toThrow();
+  });
+  it("polls via os-style sources without touching /proc", async () => {
+    let busy = 100, idle = 900;
+    const a = new HostAdapter({ id: "mac", name: "laptop", now: () => 1, platform: "darwin",
+      read: async () => { throw new Error("must not read /proc on macOS"); },
+      statfs: async () => ({ blocks: 1000, bfree: 400, bavail: 300 }),
+      darwin: { cpus: () => [{ times: { user: busy, nice: 0, sys: 0, idle, irq: 0 } }], totalmem: () => 16384 * 400000, load1: () => 2.5, vmStat: async () => VM } });
+    const first = Object.fromEntries((await a.poll()).map((r) => [r.metric, r.value]));
+    expect(first["laptop.cpu.used_pct"]).toBeUndefined();
+    expect(first["laptop.memory.used_pct"]).toBe(72.5);
+    expect(first["laptop.load.1m"]).toBe(2.5);
+    expect(first["laptop.disk.used_pct"]).toBe(66.7);
+    busy = 200; idle = 1000; // +100 busy, +100 idle -> 50%
+    const second = Object.fromEntries((await a.poll()).map((r) => [r.metric, r.value]));
+    expect(second["laptop.cpu.used_pct"]).toBe(50);
   });
 });

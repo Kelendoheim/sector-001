@@ -6,7 +6,7 @@ server:
   token: ${SECTOR_TOKEN}   # required in live mode, 16+ characters
 adapters:
   # - { id: sim, kind: sim, intervalMs: 2000 }                         # simulated fleet, no hardware
-  - { id: server, kind: host, name: homeserver, intervalMs: 3000 }     # this machine, read from /proc (Linux)
+  - { id: server, kind: host, name: homeserver, intervalMs: 3000 }     # this machine: /proc on Linux, node:os + vm_stat on macOS
   # - { id: docker, kind: docker, socketPath: /var/run/docker.sock }   # Docker. For Podman use /run/podman/podman.sock (systemctl enable --now podman.socket)
   # UniFi Network (official local API, read-only). Create the key in UniFi Network > Settings > Integrations.
   # Then pin the console certificate once:  pnpm run pin-cert 192.168.1.1   (compare the printed fingerprint with your console)
@@ -26,7 +26,7 @@ adapters:
   # with unsafe characters replaced by "-" (Living room -> Living-room).
   # - { id: cast, kind: cast, devices: [ { host: 192.168.1.50, label: Living room } ],
   #     commands: { enabled: true, allow: [cast.set-volume, cast.mute, cast.stop], rateLimit: { perMinute: 20 } } }
-  # Rain Bird LNK WiFi module (local, READ-ONLY: status queries only; no irrigation commands exist in the code).
+  # Rain Bird LNK WiFi module (local, read-only by default; opt-in irrigation commands exist, see docs/rainbird.md).
   # NOT yet tested on real hardware; verified only against a fake LNK server. Run `pnpm run bridge doctor` on the LAN first.
   # host is the module's LAN address (give it a DHCP reservation). password is the LNK app password, from .env only.
   # - { id: rainbird, kind: rainbird, host: "192.168.1.50", password: "${RAINBIRD_PASSWORD}", intervalMs: 30000 }
