@@ -96,6 +96,29 @@ export function selectNetwork(s: State): NetworkView {
   return { devices, clients, updatable, version };
 }
 
+export interface LitterBoxView { id: string; online: boolean; status?: string; waste?: number; litter?: number; cycles?: number; lastCleanAgeS?: number }
+
+/** Litter-Robot readings (litterrobot.*), one entry per adapter source. Only the safe metrics the adapter emits. */
+export function selectLitterRobot(s: State): LitterBoxView[] {
+  const by = new Map<string, LitterBoxView>();
+  for (const r of s.readings.values()) {
+    const m = /^litterrobot\.(online|status|waste_pct|litter_pct|cycles_since_empty|last_clean_age_s)$/.exec(r.metric);
+    if (!m) continue;
+    const v = by.get(r.source) ?? { id: r.source, online: false };
+    const n = typeof r.value === "number" ? r.value : undefined;
+    switch (m[1]) {
+      case "online": v.online = r.value === true; break;
+      case "status": v.status = String(r.value); break;
+      case "waste_pct": v.waste = n; break;
+      case "litter_pct": v.litter = n; break;
+      case "cycles_since_empty": v.cycles = n; break;
+      case "last_clean_age_s": v.lastCleanAgeS = n; break;
+    }
+    by.set(r.source, v);
+  }
+  return [...by.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
 export interface NodeView { id: string; cpu?: number; memory?: number; disk?: number; container?: string; sources: string[] }
 
 export function selectNodes(s: State): NodeView[] {
