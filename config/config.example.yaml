@@ -49,6 +49,11 @@ adapters:
   # - { id: hue, kind: hue, host: "192.168.1.20", appKey: "${HUE_APP_KEY}", caFile: config/192.168.1.20.pem, intervalMs: 30000 }
   # Opt-in Hue commands (light.set, group.set, scene.activate; all physical, always confirmed, audited). Without `commands.enabled: true` the adapter never sends a non-GET request:
   # - { id: hue, kind: hue, host: "192.168.1.20", appKey: "${HUE_APP_KEY}", caFile: config/192.168.1.20.pem, intervalMs: 30000, commands: { enabled: true, allow: [light.set, group.set, scene.activate], rateLimit: { perMinute: 20 } } }
+  # Nanoleaf panels (local OpenAPI, plain HTTP port 16021; GET only unless you opt in). Hold the power button 5-7 s, POST /api/v1/new yourself (docs/nanoleaf.md),
+  # then put the token in the gitignored .env as NANOLEAF_TOKEN. The token travels in the URL path on your LAN.
+  # - { id: nanoleaf, kind: nanoleaf, host: "192.168.1.30", token: "${NANOLEAF_TOKEN}", intervalMs: 30000 }
+  # Opt-in commands (nanoleaf.set, nanoleaf.effect; physical, always confirmed, audited):
+  # - { id: nanoleaf, kind: nanoleaf, host: "192.168.1.30", token: "${NANOLEAF_TOKEN}", intervalMs: 30000, commands: { enabled: true, allow: [nanoleaf.set, nanoleaf.effect], rateLimit: { perMinute: 20 } } }
   # Pi-hole v6 (REST API, read-only). password is the web/app password, from .env only. Emits queries, blocked %, blocking on/off, gravity count, client counts.
   # Pi-hole v5 legacy: add apiVersion: 5 and token: "${PIHOLE_TOKEN}" instead of password (GET /admin/api.php?summaryRaw).
   # - { id: pihole, kind: pihole, baseUrl: "http://192.168.1.2", password: "${PIHOLE_PASSWORD}", intervalMs: 15000 }   # https + self-signed: add caFile: config/<host>.pem

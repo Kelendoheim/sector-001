@@ -7,6 +7,7 @@ import { AlertLog } from "./components/AlertLog.js";
 import { selectAdapters, selectContainers, selectCooks, selectIrrigation, selectLitterRobot, selectMedia, selectNetwork, selectNodes, type State } from "./lib/store.js";
 import { HuePanel } from "./components/HuePanel.js";
 import { selectPihole, selectProxmox } from "./lib/infra.js";
+import { NanoleafPanel } from "./components/NanoleafPanel.js";
 import { PiholePanel } from "./components/PiholePanel.js";
 import { ProxmoxPanel } from "./components/ProxmoxPanel.js";
 import { CommandPanel } from "./components/CommandConfirm.js";
@@ -203,6 +204,7 @@ export function Dashboard({ state, merged = (_k, live) => live }: { state: State
           </section>
         ) : null}
         <HuePanel state={state} />
+        <NanoleafPanel state={state} />
         {pihole ? <PiholePanel views={pihole} /> : null}
         {pve ? <ProxmoxPanel view={pve} /> : null}
         {adapters.length > 0 ? (
