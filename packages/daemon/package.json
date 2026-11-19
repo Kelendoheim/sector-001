@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "start": "tsx src/main.ts", "bridge": "tsx src/cli.ts",
+    "start": "tsx src/main.ts",
+    "bridge": "tsx src/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -13,6 +14,7 @@
     "@fastify/websocket": "^11.0.0",
     "@sector-001/core": "workspace:*",
     "fastify": "^5.0.0",
+    "ws": "^8.22.2",
     "yaml": "^2.6.0",
     "zod": "^4.0.0"
   },
@@ -21,7 +23,6 @@
     "@types/ws": "^8.5.0",
     "tsx": "^4.19.0",
     "typescript": "^5.9.0",
-    "vitest": "^3.2.0",
-    "ws": "^8.22.2"
+    "vitest": "^3.2.0"
   }
 }
