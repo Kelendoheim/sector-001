@@ -8,7 +8,8 @@ import { SamsungTvAdapter } from "./adapters/samsung-tv.js";
 import { CastAdapter, type CastDevice } from "./adapters/cast.js";
 import { RainbirdAdapter } from "./adapters/rainbird.js";
 import { MeaterAdapter } from "./adapters/meater.js";
-import { LitterRobotAdapter, NotImplementedTokenProvider } from "./adapters/litterrobot.js";
+import { LitterRobotAdapter } from "./adapters/litterrobot.js";
+import { CognitoSrpTokenProvider } from "./adapters/cognito-srp.js";
 import { HueAdapter } from "./adapters/hue.js";
 import { PiholeAdapter } from "./adapters/pihole.js";
 import { ProxmoxAdapter } from "./adapters/proxmox.js";
@@ -18,6 +19,9 @@ import { resolve } from "node:path";
 import { findRoot } from "./paths.js";
 
 const LITTERROBOT_MIN_INTERVAL_MS = 60_000;
+// Whisker's Cognito pool and public app client (no client secret), from pylitterbot session.py (base64 there; decoded here).
+const WHISKER_POOL_ID = "us-east-1_rjhNnZVAm";
+const WHISKER_CLIENT_ID = "4552ujeu3aic90nf8qn53levmn";
 
 type AdapterCfg = Config["adapters"][number];
 
@@ -47,11 +51,11 @@ export function createAdapter(c: AdapterCfg): Adapter {
     case "rainbird": return new RainbirdAdapter({ id: c.id, host: str("host") ?? "", password: str("password") ?? "" });
     case "meater": return new MeaterAdapter({ id: c.id, email: str("email") ?? "", password: str("password") ?? "", baseUrl: str("baseUrl") });
     case "litterrobot": {
-      // Unofficial cloud API: long poll interval, no sign-in implemented yet (see adapters/litterrobot.ts). email/password are
+      // Unofficial cloud API: long poll interval, Cognito SRP sign-in (adapters/cognito-srp.ts; offline-verified only). email/password are
       // ${WHISKER_EMAIL}/${WHISKER_PASSWORD} in the YAML; they are validated here but never emitted or logged.
       if (!str("email") || !str("password")) throw new Error(`adapter "${c.id}": litterrobot needs email: "\${WHISKER_EMAIL}" and password: "\${WHISKER_PASSWORD}"`);
       if (c.intervalMs < LITTERROBOT_MIN_INTERVAL_MS) throw new Error(`adapter "${c.id}": litterrobot intervalMs must be at least ${LITTERROBOT_MIN_INTERVAL_MS} (the cloud API is unofficial; poll politely)`);
-      return new LitterRobotAdapter({ id: c.id, baseUrl: str("baseUrl"), tokens: new NotImplementedTokenProvider(), minIntervalMs: LITTERROBOT_MIN_INTERVAL_MS });
+      return new LitterRobotAdapter({ id: c.id, baseUrl: str("baseUrl"), tokens: new CognitoSrpTokenProvider({ username: str("email")!, password: str("password")!, poolId: WHISKER_POOL_ID, clientId: WHISKER_CLIENT_ID, endpoint: str("cognitoEndpoint") }), minIntervalMs: LITTERROBOT_MIN_INTERVAL_MS });
     }
     case "hue": { const f = str("caFile"); return new HueAdapter({ id: c.id, host: str("host") ?? "", appKey: str("appKey") ?? "", ca: f ? readFileSync(resolve(findRoot(process.cwd()), f), "utf8") : undefined, insecureTls: c.insecureTls === true }); }
     case "pihole": return new PiholeAdapter({ id: c.id, baseUrl: str("baseUrl") ?? "", password: str("password"), token: str("token"), apiVersion: c.apiVersion === 5 ? 5 : 6, ...tlsOpts(c, str("caFile")) });

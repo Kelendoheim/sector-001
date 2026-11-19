@@ -1,3 +1,5 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { parseConfig } from "../src/config.js";
 import { buildAdapters, createAdapter } from "../src/registry.js";
@@ -19,10 +21,22 @@ describe("registry: litterrobot", () => {
     const c = parseConfig(`adapters:\n  - { id: cat, kind: litterrobot, email: "\${WHISKER_EMAIL}", password: "\${WHISKER_PASSWORD}", intervalMs: 5000 }\n`, env);
     expect(() => createAdapter(c.adapters[0]!)).toThrow(/60000/);
   });
-  it("polling fails with the actionable auth-not-implemented message, as adapter.up=false when guarded", async () => {
-    const c = parseConfig(yaml(), env);
-    await expect(createAdapter(c.adapters[0]!).poll!()).rejects.toThrow(/not implemented/);
-    const rs = await buildAdapters(c)[0]!.poll!();
-    expect(rs).toEqual([expect.objectContaining({ metric: "adapter.up", value: false })]);
+  it("wires the Cognito SRP provider: polling signs in against the overridden endpoint, never real AWS", async () => {
+    const calls: string[] = [];
+    const srv = http.createServer((req, res) => { calls.push(String(req.headers["x-amz-target"])); res.writeHead(400, { "content-type": "application/x-amz-json-1.1" }); res.end(JSON.stringify({ __type: "NotAuthorizedException", message: "SERVER-TEXT" })); });
+    await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+    try {
+      const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/`;
+      const c = parseConfig(yaml(`, cognitoEndpoint: "${url}"`), env);
+      const e: Error = await createAdapter(c.adapters[0]!).poll!().then(() => { throw new Error("x"); }, (x) => x);
+      expect(calls).toEqual(["AWSCognitoIdentityProviderService.InitiateAuth"]);
+      expect(e.message).toMatch(/WHISKER_PASSWORD/); expect(e.message).not.toMatch(/SERVER-TEXT|not implemented/i);
+      const rs = await buildAdapters(c)[0]!.poll!();
+      expect(rs).toEqual([expect.objectContaining({ metric: "adapter.up", value: false })]);
+    } finally { await new Promise<void>((r) => srv.close(() => r())); }
+  });
+  it("refuses a non-loopback http cognitoEndpoint", () => {
+    const c = parseConfig(yaml(`, cognitoEndpoint: "http://cognito.example.com/"`), env);
+    expect(() => createAdapter(c.adapters[0]!)).toThrow(/https/);
   });
 });
