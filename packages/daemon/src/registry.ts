@@ -9,6 +9,7 @@ import { CastAdapter, type CastDevice } from "./adapters/cast.js";
 import { RainbirdAdapter } from "./adapters/rainbird.js";
 import { MeaterAdapter } from "./adapters/meater.js";
 import { LitterRobotAdapter, NotImplementedTokenProvider } from "./adapters/litterrobot.js";
+import { HueAdapter } from "./adapters/hue.js";
 import { GuardedAdapter, type GuardOptions } from "./adapters/breaker.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -47,6 +48,7 @@ export function createAdapter(c: AdapterCfg): Adapter {
       if (c.intervalMs < LITTERROBOT_MIN_INTERVAL_MS) throw new Error(`adapter "${c.id}": litterrobot intervalMs must be at least ${LITTERROBOT_MIN_INTERVAL_MS} (the cloud API is unofficial; poll politely)`);
       return new LitterRobotAdapter({ id: c.id, baseUrl: str("baseUrl"), tokens: new NotImplementedTokenProvider(), minIntervalMs: LITTERROBOT_MIN_INTERVAL_MS });
     }
+    case "hue": { const f = str("caFile"); return new HueAdapter({ id: c.id, host: str("host") ?? "", appKey: str("appKey") ?? "", ca: f ? readFileSync(resolve(findRoot(process.cwd()), f), "utf8") : undefined, insecureTls: c.insecureTls === true }); }
     default: throw new Error(`adapter "${c.id}": unknown kind "${c.kind}"`);
   }
 }

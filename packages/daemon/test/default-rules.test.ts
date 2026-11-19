@@ -109,4 +109,19 @@ describe("default rule pack", () => {
     expect(ev("litterrobot.online", false, 310_000).map((a) => a.ruleId)).toEqual(["litterrobot-offline"]);
     expect(ev("litterrobot.online", true, 320_000).map((a) => a.state)).toEqual(["resolved"]);
   });
+
+  it("Hue battery alert has hysteresis: fires below 20%, stays through 25%, clears at 30%", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    const ev = (v: number, at: number) => e.evaluate({ source: "hue", metric: "hue.device.Dimmer-Switch.battery_pct", value: v, at }).map((a) => `${a.ruleId}:${a.state}`);
+    expect(ev(25, 0)).toEqual([]);
+    expect(ev(19, 1)).toEqual(["hue-battery-low:firing"]);
+    expect(ev(25, 2)).toEqual([]); expect(ev(19, 3)).toEqual([]);
+    expect(ev(30, 4)).toEqual(["hue-battery-low:resolved"]);
+  });
+  it("an unreachable Hue light alerts after 2 min and resolves when it returns", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    const ev = (v: boolean, at: number) => e.evaluate({ source: "hue", metric: "hue.light.Porch.reachable", value: v, at }).map((a) => `${a.ruleId}:${a.state}`);
+    expect(ev(false, 0)).toEqual([]); expect(ev(false, 121_000)).toEqual(["hue-light-unreachable:firing"]);
+    expect(ev(true, 130_000)).toEqual(["hue-light-unreachable:resolved"]);
+  });
 });

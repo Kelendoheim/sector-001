@@ -5,6 +5,7 @@ import { Sparkline } from "./components/Sparkline.js";
 import { AlertBanner } from "./components/AlertBanner.js";
 import { AlertLog } from "./components/AlertLog.js";
 import { selectAdapters, selectContainers, selectCooks, selectIrrigation, selectLitterRobot, selectMedia, selectNetwork, selectNodes, type State } from "./lib/store.js";
+import { HuePanel } from "./components/HuePanel.js";
 import { useStream } from "./lib/useStream.js";
 
 const num = (s: State, source: string, metric: string) => {
@@ -194,6 +195,7 @@ export function Dashboard({ state }: { state: State }) {
             </div>
           </section>
         ) : null}
+        <HuePanel state={state} />
         {adapters.length > 0 ? (
           <section aria-labelledby="int-h">
             <h2 id="int-h">Integrations</h2>
