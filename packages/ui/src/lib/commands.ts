@@ -1,5 +1,7 @@
 /** Thin client for the daemon command API. Params are sent once, at propose; confirm carries only the hash. */
-export interface CommandInfo { adapter: string; command: string; description: string; physical: boolean; risk: string; allowed: boolean }
+import type { ParamsDescriptor } from "@sector-001/core";
+/** `params` is absent when talking to an older daemon; the UI then offers raw JSON only. */
+export interface CommandInfo { adapter: string; command: string; description: string; physical: boolean; risk: string; allowed: boolean; params?: ParamsDescriptor }
 export interface Proposal { id: string; summary: string; expiresAt: number; requiresConfirm: boolean; paramsHash: string; status?: string; result?: CmdResult }
 export interface CmdResult { ok: boolean; message?: string }
 export interface Outcome { id: string; status: string; result?: CmdResult; replayed?: boolean }
