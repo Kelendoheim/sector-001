@@ -3,8 +3,9 @@
 mode: demo
 server: { host: 127.0.0.1, port: 8001 }
 history: { enabled: true, path: data/e2e-history.sqlite, retentionDays: 1, minIntervalMs: 0 }
+audit: { path: data/e2e/audit.log }
 adapters:
-  - { id: sim, kind: sim, intervalMs: 500 }
+  - { id: sim, kind: sim, intervalMs: 500, commands: { enabled: true, allow: [ping, set-load], rateLimit: { perMinute: 60 }, autoConfirm: false } }
 rules:
   - id: mem-high
     metric: "*.memory.used_pct"

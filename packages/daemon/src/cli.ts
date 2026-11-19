@@ -54,10 +54,10 @@ async function tvPair(host: string | undefined, args: string[]) {
 function auditVerify(arg: string | undefined) {
   const root = findRoot(process.cwd());
   loadDotEnv(root, process.env);
-  const path = arg ? resolve(arg) : resolve(root, resolveConfig(process.env).audit.path);
+  const path = arg ? resolve(process.env.INIT_CWD ?? process.cwd(), arg) : resolve(root, resolveConfig(process.env).audit.path);
   const key = process.env.AUDIT_HMAC_KEY || undefined;
   const r = verifyAuditChain(path, { hmacKey: key });
-  if (r.ok && r.files === 0) { console.log(`no audit log at ${path}; nothing to verify`); process.exit(0); }
+  if (r.ok && r.files === 0) { console.log(`no audit log at ${path}; nothing to verify`); process.exit(arg ? 2 : 0); }
   if (r.ok) {
     console.log(`audit chain OK: ${r.records} chained record(s) in ${r.files} file(s), mode ${r.mode}${r.legacy ? `, ${r.legacy} legacy unchained record(s)` : ""}${r.partial ? ", oldest retained file does not start at genesis (older files were rotated away)" : ""}`);
     console.log("Note: this detects edits, deletions, reordering and middle truncation. It cannot detect removal of the newest records or a full rewrite by someone who can write the file" + (key ? " and does not hold the HMAC key." : " (set AUDIT_HMAC_KEY to raise that bar)."));
