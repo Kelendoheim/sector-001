@@ -39,3 +39,12 @@ adapters:
   # pin it once with  pnpm run pin-cert 192.168.1.3 8006  then caFile (or insecureTls: true as a last resort). tokenId is not secret; tokenSecret is .env only.
   # - { id: pve, kind: proxmox, baseUrl: "https://192.168.1.3:8006", tokenId: "monitor@pve!sector", tokenSecret: "${PVE_TOKEN_SECRET}", caFile: config/192.168.1.3.pem, intervalMs: 15000 }
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts
+
+# Commands (M5). Read-only unless an adapter opts in. Two-phase: propose, then a confirm within 60 s. Every step is audited to data/audit.log.
+# Demo mode runs commands against the sim adapter only. See docs/commands.md.
+# audit: { path: data/audit.log }
+# adapters:
+#   - { id: sim, kind: sim, commands: { enabled: true, allow: [ping, set-load], rateLimit: { perMinute: 10 }, autoConfirm: false } }
+# A rule may call an allow-listed command only with explicit flags:
+# rules:
+#   - { id: demo-ping, metric: node2.memory.used_pct, when: { op: ">", value: 90 }, severity: info, message: "ping", command: { adapter: sim, command: ping }, allowAutomation: true }
