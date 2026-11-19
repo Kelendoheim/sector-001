@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Reading } from "@sector-001/core";
-import { initialState, reduce, selectNodes, selectContainers, selectAdapters, selectNetwork } from "../src/lib/store.js";
+import { initialState, reduce, selectNodes, selectContainers, selectAdapters, selectNetwork, selectIrrigation } from "../src/lib/store.js";
 
 const rd = (source: string, metric: string, value: number | string | boolean): Reading => ({ source, metric, value, at: 1 });
 const feed = (rs: Reading[]) => rs.reduce((s, r) => reduce(s, { type: "reading", reading: r }), initialState);
@@ -44,5 +44,19 @@ describe("selectors for real hosts", () => {
   });
   it("selectNetwork is empty without UniFi data", () => {
     expect(selectNetwork(feed([rd("d", "x", 1)])).devices).toEqual([]);
+  });
+});
+
+describe("selectIrrigation", () => {
+  it("collects Rain Bird readings and sorts zones numerically", () => {
+    const s = feed([
+      rd("rainbird", "rainbird.online", 1), rd("rainbird", "rainbird.zones.active", 1), rd("rainbird", "rainbird.rain_delay", 2), rd("rainbird", "rainbird.rain_sensor", 0),
+      rd("rainbird", "rainbird.zone.10.running", 0), rd("rainbird", "rainbird.zone.2.running", 1),
+    ]);
+    expect(selectIrrigation(s)).toEqual({ online: true, zonesActive: 1, rainDelay: 2, rainSensor: false, zones: [{ n: 2, running: true }, { n: 10, running: false }] });
+  });
+  it("is undefined without Rain Bird data, and offline stays distinguishable", () => {
+    expect(selectIrrigation(feed([rd("d", "x", 1)]))).toBeUndefined();
+    expect(selectIrrigation(feed([rd("rainbird", "rainbird.online", 0)]))?.online).toBe(false);
   });
 });
