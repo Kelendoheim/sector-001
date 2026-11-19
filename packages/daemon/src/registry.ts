@@ -4,10 +4,13 @@ import { SimAdapter } from "./sim.js";
 import { HostAdapter } from "./adapters/host.js";
 import { DockerAdapter } from "./adapters/docker.js";
 import { UnifiAdapter } from "./adapters/unifi.js";
-import { GuardedAdapter } from "./adapters/breaker.js";
+import { LitterRobotAdapter, NotImplementedTokenProvider } from "./adapters/litterrobot.js";
+import { GuardedAdapter, type GuardOptions } from "./adapters/breaker.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { findRoot } from "./paths.js";
+
+const LITTERROBOT_MIN_INTERVAL_MS = 60_000;
 
 type AdapterCfg = Config["adapters"][number];
 
@@ -26,11 +29,21 @@ export function createAdapter(c: AdapterCfg): Adapter {
         insecureTls: c.insecureTls === true,
       });
     }
+    case "litterrobot": {
+      // Unofficial cloud API: long poll interval, no sign-in implemented yet (see adapters/litterrobot.ts). email/password are
+      // ${WHISKER_EMAIL}/${WHISKER_PASSWORD} in the YAML; they are validated here but never emitted or logged.
+      if (!str("email") || !str("password")) throw new Error(`adapter "${c.id}": litterrobot needs email: "\${WHISKER_EMAIL}" and password: "\${WHISKER_PASSWORD}"`);
+      if (c.intervalMs < LITTERROBOT_MIN_INTERVAL_MS) throw new Error(`adapter "${c.id}": litterrobot intervalMs must be at least ${LITTERROBOT_MIN_INTERVAL_MS} (the cloud API is unofficial; poll politely)`);
+      return new LitterRobotAdapter({ id: c.id, baseUrl: str("baseUrl"), tokens: new NotImplementedTokenProvider(), minIntervalMs: LITTERROBOT_MIN_INTERVAL_MS });
+    }
     default: throw new Error(`adapter "${c.id}": unknown kind "${c.kind}"`);
   }
 }
 
+/** Unofficial cloud APIs get a much more patient breaker: open after 2 failures, cool down 5 min, doubling to 1 h. */
+const guardOptions = (kind: string): GuardOptions => kind === "litterrobot" ? { failThreshold: 2, baseCooldownMs: 300_000, maxCooldownMs: 3_600_000, timeoutMs: 15_000 } : {};
+
 export function buildAdapters(cfg: Config, guard = true): Adapter[] {
   const list = cfg.adapters.length === 0 && cfg.mode === "demo" ? [{ id: "sim", kind: "sim", intervalMs: 2000 } as AdapterCfg] : cfg.adapters;
-  return list.map((c) => { const a = createAdapter(c); return guard && c.kind !== "sim" ? new GuardedAdapter(a) : a; });
+  return list.map((c) => { const a = createAdapter(c); return guard && c.kind !== "sim" ? new GuardedAdapter(a, guardOptions(c.kind)) : a; });
 }
