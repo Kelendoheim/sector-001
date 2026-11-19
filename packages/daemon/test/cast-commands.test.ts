@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import tls from "node:tls";
 import type { AddressInfo } from "node:net";
 import { CastAdapter } from "../src/adapters/cast.js";
@@ -36,6 +36,8 @@ beforeAll(async () => {
 });
 afterAll(() => srv.close());
 beforeEach(() => { seen = []; behaviour = "ok"; });
+// The fake receiver logs frames asynchronously; let a finished test's connection drain so late frames cannot land in the next test's `seen`.
+afterEach(() => new Promise((r) => setTimeout(r, 60)));
 
 const mk = (commandsEnabled = true) => new CastAdapter({ id: "cast", commandsEnabled, timeoutMs: 800, devices: [{ host: "127.0.0.1", label: "Living room", controlPort: port }, { host: "127.0.0.1", label: "Dead", controlPort: 1 }] });
 
@@ -75,11 +77,13 @@ describe("Cast commands", () => {
   it("set-volume connects virtually then sends SET_VOLUME level", async () => {
     const r = await mk().execute("cast.set-volume", { device: "Living-room", level: 0.35 });
     expect(r.ok).toBe(true);
+    await vi.waitFor(() => expect(seen.length).toBeGreaterThanOrEqual(2)); // the fake server may not have read frame 2 yet
     expect(seen[0]).toMatchObject({ ns: NS.connection, dst: "receiver-0", j: { type: "CONNECT" } });
     expect(seen[1]).toMatchObject({ ns: NS.receiver, dst: "receiver-0", j: { type: "SET_VOLUME", volume: { level: 0.35 } } });
   });
   it("mute sends muted only", async () => {
     expect((await mk().execute("cast.mute", { device: "Living-room", muted: true })).ok).toBe(true);
+    await vi.waitFor(() => expect(seen.length).toBeGreaterThanOrEqual(2));
     expect(seen[1]!.j).toMatchObject({ type: "SET_VOLUME", volume: { muted: true } });
     expect(seen[1]!.j.volume).not.toHaveProperty("level");
   });

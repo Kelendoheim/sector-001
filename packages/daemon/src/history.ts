@@ -86,7 +86,7 @@ export class HistoryStore {
     }
     // Downsample: equal-width buckets anchored at the first sample, averaged. At most `limit` buckets.
     const bucketMs = Math.ceil((agg.hi! - agg.lo! + 1) / limit);
-    const rows = this.db.prepare("SELECT CAST((at - ?1) / ?2 AS INTEGER) AS b, AVG(value) AS v FROM samples WHERE series_id = ?3 AND at >= ?4 AND at <= ?5 GROUP BY b ORDER BY b")
+    const rows = this.db.prepare("SELECT CAST((at - ?) / ? AS INTEGER) AS b, AVG(value) AS v FROM samples WHERE series_id = ? AND at >= ? AND at <= ? GROUP BY b ORDER BY b")
       .all(agg.lo!, bucketMs, id, q.since, until) as Array<{ b: number; v: number }>;
     out.points = rows.map((x) => [agg.lo! + Math.trunc(x.b) * bucketMs, x.v]);
     out.bucketMs = bucketMs; out.truncated = true;
