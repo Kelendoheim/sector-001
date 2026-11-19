@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { descriptorFor, type ParamsDescriptor } from "@sector-001/core";
 import type { Adapter, CommandResult, CommandSpec, ServerMessage } from "@sector-001/core";
 import type { CommandsConfig } from "../config.js";
 import type { AuditLog } from "./audit.js";
@@ -52,12 +53,12 @@ export class CommandService {
   get auditLog(): AuditLog { return this.o.audit; }
 
   /** What the UI may list: declared commands of adapters whose commands are enabled. Never includes params values. */
-  describe(): Array<{ adapter: string; command: string; description: string; physical: boolean; risk: string; allowed: boolean }> {
+  describe(): Array<{ adapter: string; command: string; description: string; physical: boolean; risk: string; allowed: boolean; params: ParamsDescriptor }> {
     const out = [];
     for (const a of this.o.adapters) {
       const pol = this.o.policy[a.id];
       if (!pol?.enabled) continue;
-      for (const s of Object.values(a.commands ?? {})) out.push({ adapter: a.id, command: s.name, description: s.description, physical: s.physical, risk: s.risk, allowed: pol.allow.includes(s.name) });
+      for (const s of Object.values(a.commands ?? {})) out.push({ adapter: a.id, command: s.name, description: s.description, physical: s.physical, risk: s.risk, allowed: pol.allow.includes(s.name), params: descriptorFor(s) });
     }
     return out;
   }
