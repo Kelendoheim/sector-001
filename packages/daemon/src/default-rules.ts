@@ -15,6 +15,11 @@ export const DEFAULT_RULES: Rule[] = [
     message: "Subspace relay offline: {metric}", plain: "{source} {metric} has been offline for 30s" },
   { id: "unifi-cpu-high", metric: "unifi.device.*.cpu.used_pct", when: { op: ">", value: 90 }, clearWhen: { op: "<", value: 80 }, forMs: 60000, severity: "caution",
     message: "Network core running hot: {metric} at {value}{unit}", plain: "{source} {metric} is {value}{unit}, above 90% for 60s" },
+  { id: "rainbird-offline", metric: "rainbird.online", when: { op: "==", value: 0 }, forMs: 60000, severity: "warning",
+    message: "Irrigation control offline: {source}", plain: "{source} Rain Bird controller has been unreachable for 60s" },
+  // Hysteresis via clearWhen: once firing, stays firing until the zone is actually off (value 0), so a flapping reading cannot spam.
+  { id: "rainbird-zone-long-run", metric: "rainbird.zone.*.running", when: { op: "==", value: 1 }, clearWhen: { op: "==", value: 0 }, forMs: 90 * 60_000, severity: "warning",
+    message: "Irrigation stuck open? {metric} has been running a long time", plain: "{source} {metric} has been running for over 90 minutes" },
   { id: "node-ctr-down", metric: "*.container.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",
     message: "Life support offline: {metric}", plain: "{source} {metric} reports down" },
   { id: "ctr-down", metric: "docker.container.*.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",
