@@ -18,5 +18,16 @@ Every integration implements the small `Adapter` interface from `packages/core` 
 | `nanoleaf` | auth token (`${NANOLEAF_TOKEN}`, power-button pairing) | read-only; opt-in commands `nanoleaf.set`, `nanoleaf.effect` | fake controller only | Plain HTTP :16021, token in the URL path (LAN only). See [nanoleaf.md](nanoleaf.md). |
 | `pihole` | v6 password / app password (`${PIHOLE_PASSWORD}`) or v5 token | read-only | fake server only | v6 session POST/DELETE on /api/auth only. |
 | `proxmox` | API token (`${PROXMOX_TOKEN_SECRET}`) | read-only | fake server only | Self-signed cert on 8006: pin with `caFile`. |
+| `roborock` | sidecar bearer token (`${ROBOROCK_SIDECAR_TOKEN}`); Roborock login lives only in the sidecar's 0600 file | read-only (no commands, no map) | fake sidecar only | Python sidecar on loopback (`sidecar/roborock`, `python-roborock==7.23.2`, hashed). Unofficial cloud API: ToS grey area, long poll interval, needs a one-time `roborock-login` that Dane runs himself. See [roborock.md](roborock.md). |
 
 Cloud adapters (`meater`, `litterrobot`) are best-effort and run behind a circuit breaker, so a dead API never stalls the dashboard. Commands are opt-in per adapter (`commands.enabled`, allow-list, confirm step, audit log): Hue, Nanoleaf ([nanoleaf.md](nanoleaf.md)), Samsung TV and Cast ([samsung-cast-commands.md](samsung-cast-commands.md)) and Rain Bird ([rainbird.md](rainbird.md)). ecobee is blocked until its developer portal accepts registrations.
+
+## Sidecar pattern
+
+Integrations that need a library we do not want in the daemon (currently `roborock`) run as a separate local process. The rules, all enforced in code and tests:
+
+- The sidecar binds loopback only and refuses anything else; the adapter refuses a non-loopback `baseUrl`.
+- GET-only JSON with a bearer token (16+ chars, constant-time compare, from an environment variable or a 0600 file, never argv).
+- The daemon treats the sidecar response as untrusted: zod-validated, unknown fields dropped, free text never shown.
+- Vendor credentials exist only in the sidecar's 0600 state file, created by a one-shot interactive login that the owner runs. The service never logs in on its own and never retries a rejected login.
+- Pinned dependencies with hashes (`pip install --require-hashes`) and `pip-audit` in CI.

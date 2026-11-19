@@ -60,6 +60,8 @@ adapters:
   # Proxmox VE (API token, GET only). Create a token (Datacenter > Permissions > API Tokens) with role PVEAuditor on /. Port 8006 uses a self-signed cert:
   # pin it once with  pnpm run pin-cert 192.168.1.3 8006  then caFile (or insecureTls: true as a last resort). tokenId is not secret; tokenSecret is .env only.
   # - { id: pve, kind: proxmox, baseUrl: "https://192.168.1.3:8006", tokenId: "monitor@pve!sector", tokenSecret: "${PVE_TOKEN_SECRET}", caFile: config/192.168.1.3.pem, intervalMs: 15000 }
+  # Roborock vacuum (read-only) via the loopback Python sidecar in sidecar/roborock (setup: docs/roborock.md). The token is ONLY the sidecar bearer token (random, 16+ chars), not your Roborock login.
+  # - { id: vacuum, kind: roborock, baseUrl: "http://127.0.0.1:8008", token: "${ROBOROCK_SIDECAR_TOKEN}", intervalMs: 60000 }   # intervalMs >= 30000; baseUrl must be loopback
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts
 
 # Commands (M5). Read-only unless an adapter opts in. Two-phase: propose, then a confirm within 60 s. Every step is audited to data/audit.log.

@@ -45,6 +45,27 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
 
+  sidecar:
+    name: Roborock sidecar (pytest, pip-audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sidecar/roborock
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m venv .venv
+      # Hash-pinned runtime tree, exactly as deployed; the library is mocked in tests but installed so imports are exercised.
+      - run: .venv/bin/pip install --require-hashes -r requirements.txt
+      - run: .venv/bin/pip install -r requirements-dev.txt
+      - run: .venv/bin/pip install --no-deps -e .
+      - run: .venv/bin/python -m pytest -q
+      - run: .venv/bin/pip install pip-audit
+      # Audit the pinned file without resolving again.
+      - run: .venv/bin/pip-audit --require-hashes --disable-pip -r requirements.txt
+
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
