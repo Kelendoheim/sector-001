@@ -19,7 +19,8 @@
     "record": "pnpm --filter @sector-001/daemon bridge record",
     "pin-cert": "pnpm --filter @sector-001/daemon bridge pin-cert",
     "tv-pair": "pnpm --filter @sector-001/daemon bridge tv-pair",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "demo-media": "pnpm --filter @sector-001/daemon exec tsx ../../scripts/demo-screenshots.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

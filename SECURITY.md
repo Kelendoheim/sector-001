@@ -25,6 +25,17 @@ Sector 001 reads from, and may one day control, devices in a real home. This doc
 - **Network clients.** LAN adapters use GET or read-only protocol queries. UniFi uses HTTPS with verification; a self-signed console is handled by pinning its exact certificate, never by disabling verification globally. Each non-demo adapter has a timeout and circuit breaker.
 - **Secret scanning.** A pre-commit hook (`scripts/setup.sh`) and CI (gitleaks on full history) look for keys, private-key blocks, IPs and MACs.
 
+## Container demo
+
+`compose.yaml` runs demo mode in a container. Inside it the daemon must listen on `0.0.0.0`, so the config has `server.exposeDemo: true`. Decisions:
+
+- **What is exposed:** a token-less API and the built UI, serving simulated data only. No real device, credential or config exists in the image (`.dockerignore` excludes `.env`, `config/config.yaml`, `data/`, `*.pem`).
+- **Where:** compose publishes `127.0.0.1:8001:8001`, so only processes on the host can reach it. Changing that mapping to `8001:8001` exposes an unauthenticated demo to your network; it still holds only fake data, but do not do it on an untrusted network. Local users on the host (and any web page in a local browser) can read it, which is acceptable for fake data.
+- **Config guard (`parseConfig`):** a non-loopback bind in demo mode is refused unless `exposeDemo: true`, and then only with `kind: sim` adapters, no commands and at least one adapter. Live mode ignores none of this: it still requires a 16+ char token, loopback, and rejects `exposeDemo` and `staticDir`.
+- **Static UI:** the daemon serves `server.staticDir` only in demo mode with no token (it throws otherwise). Path traversal, NUL and backslashes are rejected, GET/HEAD only, `/api/*` never falls back to the UI, and responses carry CSP, `nosniff`, `X-Frame-Options: DENY`. Behind the same auth rules means: with a token set, static serving is refused rather than left open.
+- **Container hardening:** non-root user, read-only root filesystem, `cap_drop: ALL`, `no-new-privileges`, tmpfs `/data` and `/tmp` (history is lost on restart), pids and memory limits. No docker/podman socket is mounted; the `docker` adapter is not available in the demo.
+- **Not covered:** no TLS, no rate limiting, a published port is only as private as the host's loopback. For real devices use the source install with a token behind an SSH tunnel, not this image.
+
 ## Known limitations
 
 - The audit hash chain has no external anchor; see the Audit log control above. Pre-existing logs verify as `legacy` up to the point the chain starts.

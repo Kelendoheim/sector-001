@@ -1,0 +1,18 @@
+Sector 001
+Copyright (c) 2026 Thomas D. Walsh. Released under the MIT License (see LICENSE).
+
+Fan project. Not affiliated with, or endorsed by, Paramount or CBS. "Star Trek" and
+"LCARS" are trademarks of their respective owners and are used here only to describe
+the inspiration in plain text. No Star Trek artwork, logos, audio, screen captures or
+fonts are included; the interface is original CSS.
+
+Fonts: no font files are bundled or downloaded. The CSS font stack is
+  "Antonio", "Oswald", "Arial Narrow", "Helvetica Neue", Arial, sans-serif
+Antonio and Oswald are SIL Open Font License 1.1 families and are used only if the
+viewer already has them installed; the remaining names are generic system fonts that
+are not redistributed. If you add a webfont, use an OFL/Apache-licensed one and list it here.
+Do not use Swiss 911, Okuda or other Trek-associated typefaces.
+
+Third-party software is installed from the npm registry (see pnpm-lock.yaml) under
+its own licences (predominantly MIT/ISC/Apache-2.0/BSD). The container image is based on
+the official Node.js image (MIT) and Debian.
