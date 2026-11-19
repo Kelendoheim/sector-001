@@ -35,4 +35,10 @@ export const DEFAULT_RULES: Rule[] = [
   { id: "meater-target-reached", metric: "meater.probe.*.target_reached", when: { op: "==", value: true }, forMs: 0, severity: "info",
     message: "Replicator ready: {metric} has reached its target ({tag.internal_c}\u00b0C of {tag.target_c}\u00b0C)",
     plain: "MEATER probe internal temperature is {tag.internal_c}\u00b0C, at or above its {tag.target_c}\u00b0C target" },
+  { id: "proxmox-storage-high", metric: "proxmox.storage.*.used_pct", when: { op: ">", value: 90 }, clearWhen: { op: "<", value: 85 }, forMs: 0, severity: "warning",
+    message: "Cargo hold nearly full: {metric} at {value}{unit}", plain: "{source} {metric} is {value}{unit}, above 90%" },
+  { id: "proxmox-node-down", metric: "proxmox.node.*.state", when: { op: "==", value: "down" }, clearWhen: { op: "==", value: "up" }, forMs: 30000, severity: "critical",
+    message: "Starbase offline: {metric}", plain: "{source} {metric} has reported offline for 30s" },
+  { id: "pihole-blocking-off", metric: "pihole.blocking", when: { op: "==", value: false }, clearWhen: { op: "==", value: true }, forMs: 600000, severity: "caution",
+    message: "Deflector shields down: DNS blocking disabled", plain: "{source} Pi-hole blocking has been disabled for over 10 minutes" },
 ];
