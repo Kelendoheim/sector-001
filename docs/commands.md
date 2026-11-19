@@ -1,6 +1,6 @@
 # Commands (M5 framework)
 
-Adapters can declare commands. Nothing runs unless the operator opts in per adapter, and every run goes through a confirm step and an append-only audit log. This milestone ships the framework, two harmless `sim` commands, and opt-in Samsung TV and Cast commands (see [samsung-cast-commands.md](samsung-cast-commands.md)).
+Adapters can declare commands. Nothing runs unless the operator opts in per adapter, and every run goes through a confirm step and an append-only audit log. Shipped: the framework, two harmless `sim` commands, and opt-in commands for Hue ([hue.md](hue.md)), Samsung TV and Cast ([samsung-cast-commands.md](samsung-cast-commands.md)) and Rain Bird ([rainbird.md](rainbird.md)).
 
 ## Declaring a command (core)
 ```ts
