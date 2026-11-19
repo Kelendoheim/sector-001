@@ -18,12 +18,17 @@ Sector 001 reads from, and may one day control, devices in a real home. This doc
 
 - **Loopback bind.** Live mode refuses to start unless `server.host` is loopback. Reach it remotely through an SSH tunnel or an authenticating reverse proxy that you operate. Do not expose it directly.
 - **Token auth.** Live mode requires `server.token` of at least 16 characters. HTTP and WebSocket requests need it (`Authorization: Bearer` or `?token=`), compared in constant time. Only `/healthz` is open. Generate it with a CSPRNG, for example `openssl rand -hex 24`. The UI takes `?token=` once and stores it in `localStorage`; avoid sharing URLs that contain it. Demo mode has no token and carries only simulated data.
-- **Read-only by default.** No shipped adapter sends commands. When commands arrive they will be opt-in per adapter, allow-listed in config, logged and rate-limited, with a UI confirm step for anything physical. No automated rule may start irrigation without an explicit rule flag.
+- **Read-only by default.** Adapters send no commands unless `commands.enabled` is set per adapter. Commands are then allow-listed in config, rate-limited, validated against a zod schema, confirmed in a second step (always for physical ones) and audited ([docs/commands.md](docs/commands.md)). No automated rule may start irrigation without an explicit rule flag.
+- **Audit log.** Every command step is appended to a 0600 JSONL file in `data/` with secrets redacted. Records form a hash chain (each carries the SHA-256 of the previous line), the file rotates by size with the chain carried across, and `pnpm run bridge audit-verify` plus a check at daemon start report breaks. This detects accidental damage and naive edits, deletions, insertions and reordering. It does **not** stop or detect an attacker who can write the file and rewrites the whole chain, and it cannot see removal of the newest records. Setting `AUDIT_HMAC_KEY` makes rewriting require that key (which must be out of the attacker's reach); keeping a copy of the latest hash elsewhere is the only real anchor.
+- **Proposals survive restarts safely.** Pending proposals are persisted (0600). A proposal is marked `executing` on disk before the device is touched and is never re-run after a restart; ones that expired while down are expired and audited. The file is not authenticated, but restored proposals are re-checked against their hash, the current schema and policy.
 - **Secrets handling.** Secrets are referenced as `${ENV_NAME}` in YAML and live in a gitignored `.env` or the process environment. Config errors name the field, never the value. Adapters never emit raw upstream error text, and never emit names, IPs, MACs, serials, SSIDs, account emails or tokens as readings. `config/config.yaml`, `.env*` (except `.env.example`), `data/`, `captures/` and `*.pem` are gitignored.
 - **Network clients.** LAN adapters use GET or read-only protocol queries. UniFi uses HTTPS with verification; a self-signed console is handled by pinning its exact certificate, never by disabling verification globally. Each non-demo adapter has a timeout and circuit breaker.
 - **Secret scanning.** A pre-commit hook (`scripts/setup.sh`) and CI (gitleaks on full history) look for keys, private-key blocks, IPs and MACs.
 
 ## Known limitations
+
+- The audit hash chain has no external anchor; see the Audit log control above. Pre-existing logs verify as `legacy` up to the point the chain starts.
+- A command interrupted by a daemon crash is reported `failed (interrupted)`; whether the device acted is unknown.
 
 - Token in the query string can appear in browser history and proxy logs; prefer the Bearer header for scripts.
 - No TLS in the daemon itself. Use a tunnel or proxy for anything beyond loopback.

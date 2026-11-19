@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { ParamsForm } from "./ParamsForm.js";
 import { api, remainingSeconds, type CommandInfo, type Proposal } from "../lib/commands.js";
 
 const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
@@ -59,7 +60,9 @@ export function CommandConfirm({ proposal, onConfirm, onCancel, busy, error, now
 /** Lists enabled commands and runs propose -> modal -> confirm. Renders nothing if the daemon has no enabled commands. */
 export function CommandPanel({ fetchImpl }: { fetchImpl?: typeof fetch }) {
   const [cmds, setCmds] = useState<CommandInfo[]>([]);
-  const [params, setParams] = useState("{}");
+  const [active, setActive] = useState<CommandInfo | null>(null);
+  const [formBusy, setFormBusy] = useState(false);
+  const [formError, setFormError] = useState<string>();
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -70,15 +73,23 @@ export function CommandPanel({ fetchImpl }: { fetchImpl?: typeof fetch }) {
 
   if (cmds.length === 0) return null;
 
-  const propose = async (c: CommandInfo) => {
-    setError(undefined); setNote(undefined);
-    let parsed: Record<string, unknown>;
-    try { parsed = JSON.parse(params) as Record<string, unknown>; if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error(); }
-    catch { setNote("Parameters must be a JSON object."); return; }
+  const propose = async (c: CommandInfo, params: Record<string, unknown>) => {
+    setError(undefined); setNote(undefined); setFormError(undefined); setFormBusy(true);
     try {
-      const p = await api.propose({ adapter: c.adapter, command: c.command, params: parsed }, o);
+      const p = await api.propose({ adapter: c.adapter, command: c.command, params }, o);
+      setActive(null);
       if (p.requiresConfirm) setProposal(p); else setNote(p.result?.message ?? "Done.");
-    } catch (e) { setNote(`Refused: ${(e as Error).message}`); }
+    } catch (e) {
+      // The daemon is authoritative: show its refusal and keep the form open so the values can be corrected.
+      if (active) setFormError(`Refused: ${(e as Error).message}`); else setNote(`Refused: ${(e as Error).message}`);
+    } finally { setFormBusy(false); }
+  };
+  /** Commands with a known empty parameter list go straight to the confirm step; everything else gets the form. */
+  const open = (c: CommandInfo) => {
+    setNote(undefined); setFormError(undefined);
+    const d = c.params;
+    if (d && d.supported && Object.keys(d.properties).length === 0 && !d.hasRules) { void propose(c, {}); return; }
+    setActive(c);
   };
   const confirm = async () => {
     if (!proposal) return;
@@ -93,17 +104,16 @@ export function CommandPanel({ fetchImpl }: { fetchImpl?: typeof fetch }) {
   return (
     <section aria-labelledby="cmd-h" className="cmdpanel">
       <h2 id="cmd-h">Commands</h2>
-      <label className="cmdpanel__params">Parameters (JSON)
-        <input value={params} onChange={(e) => setParams(e.target.value)} spellCheck={false} />
-      </label>
       <ul className="chips">
         {cmds.map((c) => (
           <li key={`${c.adapter}.${c.command}`} data-state={c.physical ? "idle" : "up"}>
             <span className="chips__name">{c.adapter}</span>
-            <button type="button" className="cmdbtn" aria-label={`Propose ${c.adapter} ${c.command}`} title={c.description} onClick={() => propose(c)}>{c.command}{c.physical ? " (physical)" : ""}</button>
+            <button type="button" className="cmdbtn" aria-label={`Propose ${c.adapter} ${c.command}`} title={c.description} onClick={() => open(c)}>{c.command}{c.physical ? " (physical)" : ""}</button>
           </li>
         ))}
       </ul>
+      {active ? <ParamsForm key={`${active.adapter}.${active.command}`} commandLabel={`${active.adapter} ${active.command}`} descriptor={active.params ?? { type: "object", properties: {}, required: [], supported: false, hasRules: false }}
+        busy={formBusy} error={formError} onSubmit={(p) => void propose(active, p)} onCancel={() => { setActive(null); setFormError(undefined); }} /> : null}
       {note ? <p role="status" className="muted">{note}</p> : null}
       {proposal ? <CommandConfirm proposal={proposal} busy={busy} error={error} onConfirm={confirm} onCancel={cancel} /> : null}
     </section>

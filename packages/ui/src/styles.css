@@ -94,6 +94,19 @@ button.pill { cursor: pointer; }
 .cmdbtn { border: 0; font: inherit; text-transform: uppercase; background: var(--blue); color: #0d1020; padding: 6px 18px 6px 14px; border-radius: 999px 0 0 999px; cursor: pointer; }
 .cmdbtn--confirm { background: var(--amber); } .cmdbtn--cancel { background: var(--violet); }
 .cmdbtn:disabled { background: var(--muted); cursor: not-allowed; }
+/* Params form (generated from the command's schema). Same tokens as the modal. */
+.pform { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; max-width: 560px; border-left: 12px solid var(--violet); padding-left: 14px; }
+.pform__set { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pform__set legend { color: var(--peach); text-transform: uppercase; padding: 0; margin-bottom: 6px; }
+.pform__row { display: grid; grid-template-columns: 9rem 1fr; column-gap: 12px; row-gap: 2px; align-items: center; }
+.pform__row label { text-transform: uppercase; }
+.pform__row > .pform__hint, .pform__row > .pform__err { grid-column: 2; font-size: .9rem; }
+.pform__err { color: var(--red); }
+.pform select, .pform input[type="text"], .pform input[type="number"], .pform textarea { font: inherit; background: var(--panel); color: var(--ink); border: 2px solid var(--violet); border-radius: 12px; padding: 4px 10px; max-width: 100%; }
+.pform [aria-invalid="true"] { border-color: var(--red); }
+.pform__range { display: flex; align-items: center; gap: 10px; } .pform__range input { flex: 1; accent-color: var(--amber); }
+.pform__value { min-width: 3ch; font-variant-numeric: tabular-nums; }
+.pform__adv summary { cursor: pointer; color: var(--muted); text-transform: uppercase; } .pform__adv textarea { display: block; width: 100%; margin: 4px 0; }
 .cmdpanel__params { display: flex; gap: 10px; align-items: center; color: var(--muted); margin-bottom: 8px; }
 .cmdpanel__params input { font: inherit; background: var(--panel); color: var(--ink); border: 2px solid var(--violet); border-radius: 12px; padding: 4px 10px; flex: 1; max-width: 360px; }
 .log li[data-state="denied"] .log__state { color: var(--red); }

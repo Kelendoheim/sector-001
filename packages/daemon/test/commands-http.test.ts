@@ -51,6 +51,17 @@ describe("command routes", () => {
     expect(msgs.filter((m) => m.type === "command").map((m) => m.type === "command" && m.event)).toEqual(["proposed", "executed"]);
     ws.close();
   });
+  it("GET /api/commands exposes a bounded params descriptor derived from the zod schema", async () => {
+    const { port } = await start();
+    const j = await (await call(port, "GET", "/api/commands")).json() as { commands: Array<{ command: string; params: { supported: boolean; properties: Record<string, Record<string, unknown>>; required: string[] } }> };
+    const load = j.commands.find((c) => c.command === "set-load")!;
+    expect(load.params.supported).toBe(true);
+    expect(load.params.properties.node).toMatchObject({ type: "integer", minimum: 1, maximum: 8 });
+    expect(load.params.properties.pct).toMatchObject({ type: "number", minimum: 0, maximum: 100 });
+    expect(load.params.required.sort()).toEqual(["node", "pct"]);
+    expect(j.commands.find((c) => c.command === "ping")!.params).toMatchObject({ properties: {}, required: [] });
+    expect(JSON.stringify(j).length).toBeLessThan(20_000);
+  });
   it("requires the token on every command route in live mode", async () => {
     const { port } = await start({ token: TOKEN, mode: "live" });
     for (const [m, u] of [["POST", "/api/commands/propose"], ["POST", "/api/commands/x/confirm"], ["POST", "/api/commands/x/reject"], ["GET", "/api/audit"]] as const)

@@ -59,7 +59,7 @@ adapters:
 
 # Commands (M5). Read-only unless an adapter opts in. Two-phase: propose, then a confirm within 60 s. Every step is audited to data/audit.log.
 # Demo mode runs commands against the sim adapter only. See docs/commands.md.
-# audit: { path: data/audit.log }
+# audit: { path: data/audit.log, maxBytes: 5242880, keep: 5 }   # hash-chained; verify with `pnpm run bridge audit-verify`. Optional HMAC: AUDIT_HMAC_KEY in .env
 # adapters:
 #   - { id: sim, kind: sim, commands: { enabled: true, allow: [ping, set-load], rateLimit: { perMinute: 10 }, autoConfirm: false } }
 # A rule may call an allow-listed command only with explicit flags:

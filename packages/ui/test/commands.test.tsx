@@ -82,7 +82,7 @@ describe("lib/commands", () => {
 describe("CommandPanel flow", () => {
   it("lists commands, proposes, opens the modal, confirms, shows the result", async () => {
     const f = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === "/api/commands") return new Response(JSON.stringify({ commands: [{ adapter: "sim", command: "ping", description: "Ping", physical: false, risk: "low", allowed: true }] }));
+      if (url === "/api/commands") return new Response(JSON.stringify({ commands: [{ adapter: "sim", command: "ping", description: "Ping", physical: false, risk: "low", allowed: true, params: { type: "object", properties: {}, required: [], supported: true, hasRules: false } }] }));
       if (url === "/api/commands/propose") return new Response(JSON.stringify({ ...proposal, expiresAt: Date.now() + 60_000 }));
       if (url.endsWith("/confirm")) return new Response(JSON.stringify({ id: "p1", status: "executed", result: { ok: true, message: "pong" } }));
       throw new Error(`unexpected ${url} ${init?.method}`);

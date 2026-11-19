@@ -77,6 +77,64 @@ export interface CommandSpec<S extends z.ZodType = z.ZodType> {
   readonly risk: CommandRisk;
   /** Starts or schedules watering. Automation needs the rule flag `allowIrrigation` on top of `allowAutomation`. */
   readonly irrigation?: boolean;
+  /** Optional hand-written form descriptor; when absent the API derives one from `paramsSchema`. Display only: the schema stays authoritative. */
+  readonly paramsDescriptor?: ParamsDescriptor;
+}
+
+/** One field of a command's params, in the small JSON-Schema subset the UI form understands. Whitelisted keys only. */
+export interface ParamProp {
+  type: "string" | "number" | "integer" | "boolean";
+  description?: string;
+  enum?: Array<string | number>;
+  minimum?: number; maximum?: number; minLength?: number; maxLength?: number;
+  /** `uuid` when the schema is a UUID string; the server's schema stays authoritative. */
+  format?: "uuid";
+}
+export interface ParamsDescriptor {
+  type: "object";
+  properties: Record<string, ParamProp>;
+  required: string[];
+  /** False when the schema has shapes the form cannot express (unions, arrays, nesting, too large): the UI shows raw JSON only. */
+  supported: boolean;
+  /** True when the schema has cross-field rules (refine) that are not described; only the server can judge those. */
+  hasRules: boolean;
+}
+
+export const MAX_DESCRIPTOR_BYTES = 8 * 1024;
+const MAX_PROPS = 24; const MAX_ENUM = 64; const MAX_DESC = 200;
+const UUID_SHAPE = /\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-.*\[0-9a-f\]\{12\}/i;
+const UNSUPPORTED: ParamsDescriptor = { type: "object", properties: {}, required: [], supported: false, hasRules: false };
+
+/** Derive a bounded, whitelisted form descriptor from a zod schema (zod v4 `z.toJSONSchema`). Never throws; unknown shapes give `supported:false`. */
+export function describeParams(schema: z.ZodType): ParamsDescriptor {
+  try {
+    const hasRules = ((schema as unknown as { _zod?: { def?: { checks?: unknown[] } } })._zod?.def?.checks?.length ?? 0) > 0;
+    const js = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as { type?: string; properties?: Record<string, Record<string, unknown>>; required?: string[] };
+    if (js.type !== "object") return { ...UNSUPPORTED, hasRules };
+    const entries = Object.entries(js.properties ?? {});
+    if (entries.length > MAX_PROPS) return { ...UNSUPPORTED, hasRules };
+    const properties: Record<string, ParamProp> = {};
+    for (const [k, v] of entries) {
+      const t = v.type;
+      if (t !== "string" && t !== "number" && t !== "integer" && t !== "boolean") return { ...UNSUPPORTED, hasRules };
+      const prop: ParamProp = { type: t };
+      if (typeof v.description === "string") prop.description = v.description.slice(0, MAX_DESC);
+      if (Array.isArray(v.enum)) {
+        if (v.enum.length > MAX_ENUM || !v.enum.every((e) => typeof e === "string" || typeof e === "number")) return { ...UNSUPPORTED, hasRules };
+        prop.enum = (v.enum as Array<string | number>).map((e) => (typeof e === "string" ? e.slice(0, 100) : e));
+      }
+      for (const key of ["minimum", "maximum", "minLength", "maxLength"] as const) if (typeof v[key] === "number" && Number.isFinite(v[key])) prop[key] = v[key] as number;
+      if (v.format === "uuid" || (typeof v.pattern === "string" && UUID_SHAPE.test(v.pattern))) prop.format = "uuid";
+      properties[k.slice(0, 64)] = prop;
+    }
+    const d: ParamsDescriptor = { type: "object", properties, required: (js.required ?? []).filter((r) => r in properties), supported: true, hasRules };
+    return JSON.stringify(d).length > MAX_DESCRIPTOR_BYTES ? { ...UNSUPPORTED, hasRules } : d;
+  } catch { return UNSUPPORTED; }
+}
+
+/** What the API exposes for a command: an explicit `paramsDescriptor` wins, otherwise it is derived from `paramsSchema`. */
+export function descriptorFor(spec: Pick<CommandSpec, "paramsSchema" | "paramsDescriptor">): ParamsDescriptor {
+  return spec.paramsDescriptor ?? describeParams(spec.paramsSchema);
 }
 
 export const CommandResult = z.object({ ok: z.boolean(), message: z.string().max(500).optional() });
