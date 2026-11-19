@@ -43,10 +43,17 @@ export function createAdapter(c: AdapterCfg): Adapter {
         insecureTls: c.insecureTls === true,
       });
     }
-    case "samsung-tv": return new SamsungTvAdapter({ id: c.id, host: str("host") ?? "", port: typeof c.port === "number" ? c.port : undefined });
+    case "samsung-tv": {
+      // Commands are declared only when commands.enabled; token (SAMSUNG_TV_TOKEN) and mac come from config, never logged.
+      const f = str("caFile"); const num = (k: string) => (typeof c[k] === "number" ? (c[k] as number) : undefined);
+      return new SamsungTvAdapter({
+        id: c.id, host: str("host") ?? "", port: num("port"), commandsEnabled: c.commands?.enabled === true,
+        token: str("token"), mac: str("mac"), broadcast: str("broadcast"), controlPort: num("controlPort"), wolPort: num("wolPort"), ...tlsOpts(c, f),
+      });
+    }
     case "cast": {
       if (!Array.isArray(c.devices)) throw new Error(`adapter "${c.id}": cast needs devices: [{ host, label }]`);
-      return new CastAdapter({ id: c.id, devices: c.devices as CastDevice[] });
+      return new CastAdapter({ id: c.id, devices: c.devices as CastDevice[], commandsEnabled: c.commands?.enabled === true });
     }
     case "rainbird": return new RainbirdAdapter({ id: c.id, host: str("host") ?? "", password: str("password") ?? "" });
     case "meater": return new MeaterAdapter({ id: c.id, email: str("email") ?? "", password: str("password") ?? "", baseUrl: str("baseUrl") });

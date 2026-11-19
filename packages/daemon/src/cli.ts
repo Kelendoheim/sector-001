@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { buildAdapters } from "./registry.js";
 import { runDoctor, formatDoctor } from "./doctor.js";
+import { pairSamsungTv } from "./adapters/samsung-tv.js";
 import { parseRecordArgs, recordAdapter } from "./record.js";
 
 async function pinCert(host: string | undefined, port: number) {
@@ -39,11 +40,21 @@ async function record(args: string[]) {
   } finally { await adapter.close?.(); }
 }
 
+/** One-time Samsung pairing: the TV shows an Allow prompt; the issued token is printed once for you to put in .env (never stored by the daemon). */
+async function tvPair(host: string | undefined, args: string[]) {
+  if (!host) { console.error("usage: bridge tv-pair <host> [--insecure]"); process.exit(2); }
+  console.log(`Connecting to ${host}:8002. Look at the TV and choose Allow within 60 seconds...`);
+  const token = await pairSamsungTv({ host, insecureTls: args.includes("--insecure") });
+  console.log("Paired. Add this line to your gitignored .env (never commit or paste it anywhere):");
+  console.log(`SAMSUNG_TV_TOKEN=${token}`);
+}
+
 async function main() {
   const cmd = process.argv[2];
   if (cmd === "pin-cert") return pinCert(process.argv[3], Number(process.argv[4] ?? 443));
+  if (cmd === "tv-pair") return tvPair(process.argv[3], process.argv.slice(4));
   if (cmd === "record") return record(process.argv.slice(3));
-  if (cmd !== "doctor") { console.error("usage: bridge doctor | bridge record <adapterId> [--out dir] | bridge pin-cert <host> [port]"); process.exit(2); }
+  if (cmd !== "doctor") { console.error("usage: bridge doctor | bridge record <adapterId> [--out dir] | bridge pin-cert <host> [port] | bridge tv-pair <host> [--insecure]"); process.exit(2); }
   loadDotEnv(findRoot(process.cwd()), process.env);
   const cfg = resolveConfig(process.env);
   // Unguarded on purpose: doctor should see the raw failure, not the breaker's summary.
