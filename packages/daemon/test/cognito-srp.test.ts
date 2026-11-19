@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import http from "node:http";
 import crypto from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -117,7 +117,7 @@ function handle(f: Fake, req: http.IncomingMessage, res: http.ServerResponse, ra
 
 beforeAll(async () => {
   const f = { reqs: [], users: new Map(), pending: new Map(), refreshTokens: new Set(), tokenSeq: 0, expiresIn: 3600, failRefresh: false, garbage: false, delayMs: 0, nowMs: () => clock } as unknown as Fake;
-  f.srv = http.createServer((req, res) => { const ch: Buffer[] = []; req.on("data", (c) => ch.push(c)); req.on("end", () => { const go = () => handle(f, req, res, Buffer.concat(ch).toString("utf8")); f.delayMs ? setTimeout(go, f.delayMs) : go(); }); });
+  f.srv = http.createServer((req, res) => { const ch: Buffer[] = []; req.on("data", (c) => ch.push(c)); req.on("end", () => { const go = () => handle(f, req, res, Buffer.concat(ch).toString("utf8")); if (f.delayMs) setTimeout(go, f.delayMs); else go(); }); });
   await new Promise<void>((r) => f.srv.listen(0, "127.0.0.1", r));
   f.url = `http://127.0.0.1:${(f.srv.address() as AddressInfo).port}/`; fake = f;
 });

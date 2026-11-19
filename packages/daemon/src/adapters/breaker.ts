@@ -1,4 +1,4 @@
-import type { Adapter, Reading } from "@sector-001/core";
+import type { Adapter, CommandResult, CommandSpec, Reading } from "@sector-001/core";
 
 export interface GuardOptions { timeoutMs?: number; failThreshold?: number; baseCooldownMs?: number; maxCooldownMs?: number; now?: () => number }
 
@@ -51,6 +51,11 @@ export class GuardedAdapter implements Adapter {
       }
       return [up(false)];
     }
+  }
+  /** Commands pass straight through: the breaker guards polling, and the command service has its own timeout. */
+  get commands(): Readonly<Record<string, CommandSpec>> | undefined { return this.inner.commands; }
+  execute(name: string, params: unknown): Promise<CommandResult> {
+    return this.inner.execute ? this.inner.execute(name, params) : Promise.resolve({ ok: false, message: "adapter has no commands" });
   }
   close() { return this.inner.close?.(); }
 }

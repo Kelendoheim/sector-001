@@ -46,6 +46,7 @@ export function reduce(s: State, a: Action): State {
       const readings = new Map(s.readings); readings.set(key(a.reading), a.reading);
       return { ...s, readings, history: pushHistory(s.history, a.reading) };
     }
+    case "command": return s; // command events are consumed by lib/commands.ts, not the telemetry store
     case "alert": return { ...s, alerts: [a.alert, ...s.alerts].slice(0, 100), active: applyAlert(s.active, a.alert) };
   }
 }

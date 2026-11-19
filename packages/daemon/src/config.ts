@@ -5,7 +5,17 @@ import { z } from "zod";
 import { Rule } from "@sector-001/core";
 import { findRoot } from "./paths.js";
 
-const Adapter = z.object({ id: z.string().min(1), kind: z.string().min(1), intervalMs: z.number().int().min(500).default(5000) }).catchall(z.unknown());
+/** Per-adapter command policy. Absent means read-only; present but `enabled: false` is the same. */
+export const CommandsConfig = z.object({
+  enabled: z.boolean().default(false),
+  allow: z.array(z.string().min(1)).default([]),
+  rateLimit: z.object({ perMinute: z.number().int().min(1).max(600).default(10) }).default({ perMinute: 10 }),
+  /** Only ever skips the confirm step for non-physical, low-risk commands. */
+  autoConfirm: z.boolean().default(false),
+});
+export type CommandsConfig = z.infer<typeof CommandsConfig>;
+
+const Adapter = z.object({ id: z.string().min(1), kind: z.string().min(1), intervalMs: z.number().int().min(500).default(5000), commands: CommandsConfig.optional() }).catchall(z.unknown());
 
 export const Config = z.object({
   mode: z.enum(["demo", "live"]).default("demo"),
@@ -22,6 +32,8 @@ export const Config = z.object({
     retentionDays: z.number().min(0).max(3650).default(30),
     minIntervalMs: z.number().int().min(0).default(10_000),
   }).default({ enabled: true, path: "data/history.sqlite", retentionDays: 30, minIntervalMs: 10_000 }),
+  /** Append-only audit trail of commands, under gitignored data/. */
+  audit: z.object({ path: z.string().default("data/audit.log") }).default({ path: "data/audit.log" }),
   adapters: z.array(Adapter).default([]),
   rules: z.array(Rule).default([]),
 });

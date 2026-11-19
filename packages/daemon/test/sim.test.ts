@@ -18,3 +18,15 @@ describe("SimAdapter", () => {
     expect(last).toBeGreaterThan(85);
   });
 });
+
+describe("SimAdapter commands", () => {
+  it("declares ping and set-load; set-load overrides a node's CPU reading", async () => {
+    const s = new SimAdapter({ seed: 1, now: () => 0 });
+    expect(Object.keys(s.commands)).toEqual(["ping", "set-load"]);
+    expect(s.commands["set-load"]!.physical).toBe(true);
+    expect(await s.execute("ping", {})).toMatchObject({ ok: true });
+    expect(await s.execute("set-load", { node: 2, pct: 77 })).toMatchObject({ ok: true });
+    expect((await s.poll()).find((r) => r.metric === "node2.cpu.used_pct")!.value).toBe(77);
+    expect(await s.execute("bogus", {})).toMatchObject({ ok: false });
+  });
+});

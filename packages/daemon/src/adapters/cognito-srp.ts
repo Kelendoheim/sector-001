@@ -14,6 +14,9 @@ import type { TokenProvider } from "./litterrobot.js";
  * Secrets hygiene: password and tokens live in #private fields (invisible to JSON/inspect), are never logged, and every
  * error is a FIXED string: server messages, usernames and tokens are never echoed.
  */
+/** Loose shape of a Cognito JSON response; every field is validated before use. */
+type CognitoJson = { AuthenticationResult?: Record<string, unknown>; ChallengeName?: string; ChallengeParameters?: Record<string, string>; [k: string]: unknown };
+
 export const SRP_N_HEX =
   "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DD" +
   "EF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7ED" +
@@ -156,12 +159,13 @@ export class CognitoSrpTokenProvider implements TokenProvider {
     if (this.#o.now() < this.#rejectedUntil) throw new Error(MSG.rejected);
     try { return await this.#login(); }
     catch (e) {
-      if (e instanceof NotAuthorized) { this.#rejectedUntil = this.#o.now() + this.#o.cooldown; throw new Error(MSG.rejected); }
+      // eslint-disable-next-line preserve-caught-error -- fixed text only: the original error may echo server text or credentials
+    if (e instanceof NotAuthorized) { this.#rejectedUntil = this.#o.now() + this.#o.cooldown; throw new Error(MSG.rejected); }
       throw e;
     }
   }
 
-  async #call(target: string, body: Record<string, unknown>): Promise<any> {
+  async #call(target: string, body: Record<string, unknown>): Promise<CognitoJson> {
     let res: Response; let text: string;
     try {
       res = await this.#o.fetch(this.#o.endpoint, {
@@ -173,9 +177,10 @@ export class CognitoSrpTokenProvider implements TokenProvider {
       text = await res.text();
     } catch (e) {
       const n = (e as { name?: string })?.name;
+      // eslint-disable-next-line preserve-caught-error -- fixed text only: the original error may echo URLs or secrets
       throw new Error(n === "TimeoutError" || n === "AbortError" ? MSG.timeout : MSG.net);
     }
-    let json: any;
+    let json: CognitoJson;
     try { json = JSON.parse(text); } catch { throw new Error(res.ok ? MSG.bad : MSG.http); }
     if (!res.ok) {
       const type = String(json?.__type ?? "").split("#").pop();
@@ -187,7 +192,7 @@ export class CognitoSrpTokenProvider implements TokenProvider {
     return json;
   }
 
-  #store(r: any, keepRefresh?: string): string {
+  #store(r: CognitoJson, keepRefresh?: string): string {
     const id = r?.IdToken; const ttl = Number(r?.ExpiresIn);
     if (typeof id !== "string" || !id || !Number.isFinite(ttl) || ttl <= 0) throw new Error(MSG.bad);
     this.#id = id; this.#expiresAt = this.#o.now() + ttl * 1000;
@@ -207,8 +212,9 @@ export class CognitoSrpTokenProvider implements TokenProvider {
     if (init.ChallengeName !== "PASSWORD_VERIFIER") throw new Error(this.#challengeError(init.ChallengeName));
     const p = init.ChallengeParameters ?? {};
     for (const k of ["USER_ID_FOR_SRP", "SALT", "SRP_B", "SECRET_BLOCK"]) if (typeof p[k] !== "string" || !p[k]) throw new Error(MSG.bad);
+    const [uid, salt, srpB, block] = [p.USER_ID_FOR_SRP!, p.SALT!, p.SRP_B!, p.SECRET_BLOCK!];
     let claim: PasswordClaim;
-    try { claim = srp.claim({ userIdForSrp: p.USER_ID_FOR_SRP, password: this.#o.password, saltHex: p.SALT, srpBHex: p.SRP_B, secretBlockB64: p.SECRET_BLOCK, now: new Date(this.#o.now()) }); }
+    try { claim = srp.claim({ userIdForSrp: uid, password: this.#o.password, saltHex: salt, srpBHex: srpB, secretBlockB64: block, now: new Date(this.#o.now()) }); }
     catch { throw new Error(MSG.bad); }
     const done = await this.#call("RespondToAuthChallenge", {
       ChallengeName: "PASSWORD_VERIFIER",
