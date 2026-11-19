@@ -24,7 +24,11 @@ export const Config = z.object({
     port: z.number().int().min(1).max(65535).default(8001),
     /** Required in live mode. Written as ${ENV_NAME} in the YAML. */
     token: z.string().optional(),
-  }).default({ host: "127.0.0.1", port: 8001 }),
+    /** Demo only. Allows a non-loopback bind (needed inside a container whose port is published to 127.0.0.1 only). Requires sim-only adapters. */
+    exposeDemo: z.boolean().default(false),
+    /** Demo only, token-less. Directory of the built UI to serve from the same port. */
+    staticDir: z.string().min(1).optional(),
+  }).default({ host: "127.0.0.1", port: 8001, exposeDemo: false }),
   /** SQLite history under data/ (gitignored). retentionDays 0 keeps everything. */
   history: z.object({
     enabled: z.boolean().default(true),
@@ -55,7 +59,16 @@ export function interpolate(raw: string, env: NodeJS.ProcessEnv): string {
 
 export function parseConfig(raw: string, env: NodeJS.ProcessEnv): Config {
   const cfg = Config.parse(parse(interpolate(raw, env)) ?? {});
+  const loopback = ["127.0.0.1", "::1", "localhost"].includes(cfg.server.host);
+  if (cfg.server.staticDir && (cfg.mode === "live" || cfg.server.token)) throw new Error("server.staticDir is demo-only and token-less; the daemon does not serve the UI in live mode");
+  if (cfg.mode === "demo" && !loopback) {
+    // The only way off loopback: explicit opt-in, simulated data only, no commands. Nothing real can be exposed.
+    if (!cfg.server.exposeDemo) throw new Error("demo mode binds to loopback unless server.exposeDemo is true (container use)");
+    if (cfg.adapters.length === 0 || cfg.adapters.some((a) => a.kind !== "sim")) throw new Error("server.exposeDemo allows only simulated (kind: sim) adapters");
+    if (cfg.adapters.some((a) => a.commands?.enabled)) throw new Error("server.exposeDemo does not allow commands");
+  }
   if (cfg.mode === "live") {
+    if (cfg.server.exposeDemo) throw new Error("server.exposeDemo is for demo mode only");
     if (!cfg.server.token || cfg.server.token.length < 16) throw new Error("live mode requires server.token of at least 16 characters");
     if (cfg.server.host !== "127.0.0.1" && cfg.server.host !== "::1" && cfg.server.host !== "localhost")
       throw new Error("live mode binds to loopback only; use an SSH tunnel or an authenticating reverse proxy for remote access");

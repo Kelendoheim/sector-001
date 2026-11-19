@@ -1,0 +1,25 @@
+# One-command demo:  podman compose up --build   (or: docker compose up --build)
+# Then open http://127.0.0.1:8001 . Simulated data only; nothing real is read or controlled.
+services:
+  sector001-demo:
+    build: .
+    image: sector001-demo:local
+    container_name: sector001-demo
+    # Published on the host loopback ONLY. Do not change this to "8001:8001" (that binds every interface).
+    ports:
+      - "127.0.0.1:8001:8001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /data:rw,noexec,nosuid,size=32m,mode=1777
+      - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+    pids_limit: 128
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8001/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
