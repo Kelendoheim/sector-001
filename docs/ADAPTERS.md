@@ -5,7 +5,7 @@ Every integration implements the small `Adapter` interface from `packages/core` 
 | Adapter (`kind`) | Auth | Read / command | Status | Caveats |
 |---|---|---|---|---|
 | `sim` | none | read | working (demo) | Simulated three-node fleet. Node 2 leaks memory so an alert fires after about 100 s. |
-| `host` | none | read | working | Linux only (reads `/proc`). Remove it from macOS configs. |
+| `host` | none | read | working | Linux reads `/proc`; macOS uses `node:os` + `vm_stat` (unit-tested, first real run pending). |
 | `docker` | engine socket access | read | working | Docker or Podman socket. Container list and state only. Needs permission on the socket (root-only for rootful Podman). |
 | `unifi` | API key (`${UNIFI_API_KEY}`) | read | built, fake console only | Official local Integration API, GET only, HTTPS only, TLS verified. Self-signed consoles need `pnpm run pin-cert <host>` and `caFile`. Emits client counts only (no names, IPs or MACs). |
 | `samsung-tv` | none to read; pairing token (`${SAMSUNG_TV_TOKEN}`) for commands | read; opt-in commands | built, fake server only | Poll: one `GET /api/v2/`. A TV in deep standby reads as `off`. Commands `tv.key`, `tv.volume`, `tv.power-on` (Wake-on-LAN), `tv.power-off`, only when `commands.enabled`. See [samsung-cast-commands.md](samsung-cast-commands.md). |

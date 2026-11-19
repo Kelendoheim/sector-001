@@ -21,7 +21,7 @@ Milestones 1 to 3 (adapters) are merged: daemon (rules engine with hysteresis, t
 | Adapter | What it reads | Status |
 |---|---|---|
 | `sim` | simulated three-node fleet (demo) | working |
-| `host` | CPU, memory, disk, load from `/proc` (Linux) | working |
+| `host` | CPU, memory, disk, load (`/proc` on Linux; `node:os` + `vm_stat` on macOS) | working on Linux; macOS unit-tested, awaiting a real run |
 | `docker` | Docker/Podman container state over the engine socket | working |
 | `unifi` | UniFi Network via the official local API (counts only) | fake console only |
 | `samsung-tv` | TV online/power state (read-only) | fake server only |
