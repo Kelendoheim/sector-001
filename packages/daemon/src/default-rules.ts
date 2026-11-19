@@ -19,6 +19,11 @@ export const DEFAULT_RULES: Rule[] = [
     message: "Cast relay silent: {metric}", plain: "{source} {metric} has been unreachable for 5 min" },
   { id: "tv-offline", metric: "tv.online", when: { op: "==", value: false }, clearWhen: { op: "==", value: true }, forMs: 1800000, severity: "info",
     message: "Viewscreen dark: {source}", plain: "{source} {metric} has been unreachable for 30 min (a TV fully powered off also looks like this)" },
+  { id: "rainbird-offline", metric: "rainbird.online", when: { op: "==", value: 0 }, forMs: 60000, severity: "warning",
+    message: "Irrigation control offline: {source}", plain: "{source} Rain Bird controller has been unreachable for 60s" },
+  // Hysteresis via clearWhen: once firing, stays firing until the zone is actually off (value 0), so a flapping reading cannot spam.
+  { id: "rainbird-zone-long-run", metric: "rainbird.zone.*.running", when: { op: "==", value: 1 }, clearWhen: { op: "==", value: 0 }, forMs: 90 * 60_000, severity: "warning",
+    message: "Irrigation stuck open? {metric} has been running a long time", plain: "{source} {metric} has been running for over 90 minutes" },
   { id: "node-ctr-down", metric: "*.container.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",
     message: "Life support offline: {metric}", plain: "{source} {metric} reports down" },
   { id: "ctr-down", metric: "docker.container.*.state", when: { op: "==", value: "down" }, forMs: 0, severity: "warning",

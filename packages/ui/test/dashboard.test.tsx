@@ -96,4 +96,19 @@ describe("Dashboard with real-host data", () => {
     expect(screen.getByText("Living-room")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Status: offline" })).toBeInTheDocument();
   });
+  it("shows an Irrigation section with zone state and rain delay, read-only", () => {
+    let s = reduce(initialState, { type: "connection", connected: true });
+    for (const r of [rd("rainbird.online", 1), rd("rainbird.zones.active", 1), rd("rainbird.zone.1.running", 0), rd("rainbird.zone.2.running", 1), rd("rainbird.rain_delay", 3), rd("rainbird.rain_sensor", 0)])
+      s = reduce(s, { type: "reading", reading: { ...r, source: "rainbird" } });
+    render(<Dashboard state={s} />);
+    expect(screen.getByRole("heading", { name: "Irrigation" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Rain delay: 3 days" })).toBeInTheDocument();
+    expect(screen.getByText("Zone 2").nextSibling).toHaveTextContent("running");
+    expect(screen.getByText("Zone 1").nextSibling).toHaveTextContent("idle");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+  it("hides the Irrigation section without Rain Bird data", () => {
+    render(<Dashboard state={reduce(initialState, { type: "connection", connected: true })} />);
+    expect(screen.queryByRole("heading", { name: "Irrigation" })).toBeNull();
+  });
 });

@@ -117,6 +117,27 @@ export function selectMedia(s: State): MediaView {
   const cast = [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
   return tv ? { tv, cast } : { cast };
 }
+export interface IrrigationView {
+  online?: boolean; zonesActive?: number; rainDelay?: number; rainSensor?: boolean;
+  zones: Array<{ n: number; running: boolean }>;
+}
+
+/** Rain Bird readings, or undefined when no Rain Bird adapter has reported. */
+export function selectIrrigation(s: State): IrrigationView | undefined {
+  const v: IrrigationView = { zones: [] }; let any = false;
+  for (const r of s.readings.values()) {
+    const m = /^rainbird\.(online|zones\.active|rain_delay|rain_sensor|zone\.(\d+)\.running)$/.exec(r.metric);
+    if (!m || typeof r.value !== "number") continue;
+    any = true;
+    if (m[2]) v.zones.push({ n: Number(m[2]), running: r.value === 1 });
+    else if (m[1] === "online") v.online = r.value === 1;
+    else if (m[1] === "zones.active") v.zonesActive = r.value;
+    else if (m[1] === "rain_delay") v.rainDelay = r.value;
+    else if (m[1] === "rain_sensor") v.rainSensor = r.value === 1;
+  }
+  v.zones.sort((a, b) => a.n - b.n);
+  return any ? v : undefined;
+}
 
 export interface NodeView { id: string; cpu?: number; memory?: number; disk?: number; container?: string; sources: string[] }
 

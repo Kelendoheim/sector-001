@@ -20,6 +20,7 @@ export async function runDoctor(adapters: Adapter[], o: { timeoutMs?: number } =
     try {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error("timed out")), timeoutMs); });
+      await (a as { diagnose?: () => Promise<void> }).diagnose?.();
       const rs = await Promise.race([a.poll?.() ?? Promise.resolve([]), timeout]).finally(() => clearTimeout(timer));
       return { id: a.id, kind: a.kind, ok: true, metrics: rs.length, sample: rs.slice(0, 3).map((r) => r.metric), ms: Date.now() - t0 };
     } catch (e) {

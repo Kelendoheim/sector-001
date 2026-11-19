@@ -6,6 +6,7 @@ import { DockerAdapter } from "./adapters/docker.js";
 import { UnifiAdapter } from "./adapters/unifi.js";
 import { SamsungTvAdapter } from "./adapters/samsung-tv.js";
 import { CastAdapter, type CastDevice } from "./adapters/cast.js";
+import { RainbirdAdapter } from "./adapters/rainbird.js";
 import { GuardedAdapter } from "./adapters/breaker.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -33,6 +34,7 @@ export function createAdapter(c: AdapterCfg): Adapter {
       if (!Array.isArray(c.devices)) throw new Error(`adapter "${c.id}": cast needs devices: [{ host, label }]`);
       return new CastAdapter({ id: c.id, devices: c.devices as CastDevice[] });
     }
+    case "rainbird": return new RainbirdAdapter({ id: c.id, host: str("host") ?? "", password: str("password") ?? "" });
     default: throw new Error(`adapter "${c.id}": unknown kind "${c.kind}"`);
   }
 }

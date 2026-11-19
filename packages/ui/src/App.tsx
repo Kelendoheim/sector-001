@@ -4,7 +4,7 @@ import { Readout } from "./components/Readout.js";
 import { Sparkline } from "./components/Sparkline.js";
 import { AlertBanner } from "./components/AlertBanner.js";
 import { AlertLog } from "./components/AlertLog.js";
-import { selectAdapters, selectContainers, selectMedia, selectNetwork, selectNodes, type State } from "./lib/store.js";
+import { selectAdapters, selectContainers, selectIrrigation, selectMedia, selectNetwork, selectNodes, type State } from "./lib/store.js";
 import { useStream } from "./lib/useStream.js";
 
 const num = (s: State, source: string, metric: string) => {
@@ -21,6 +21,7 @@ export function Dashboard({ state }: { state: State }) {
   const adapters = selectAdapters(state);
   const net = selectNetwork(state);
   const media = selectMedia(state);
+  const irr = selectIrrigation(state);
   const hasNet = [...state.readings.values()].some((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."));
   const active = [...state.active.values()];
   const src = [...state.readings.values()].find((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."))?.source ?? "sim";
@@ -119,6 +120,28 @@ export function Dashboard({ state }: { state: State }) {
                 </article>
               ))}
             </div>
+          </section>
+        ) : null}
+        {irr ? (
+          <section aria-labelledby="irr-h">
+            <h2 id="irr-h">Irrigation</h2>
+            <div className="grid">
+              <article className="panel" data-down={irr.online === false || undefined}>
+                <h3>Sprinklers</h3>
+                <Readout label="Controller" value={irr.online === false ? "offline" : "online"} />
+                <Readout label="Zones running" value={irr.zonesActive} />
+                <Readout label="Rain delay" value={irr.rainDelay} unit={irr.rainDelay === 1 ? "day" : "days"} />
+                {irr.rainSensor !== undefined ? <Readout label="Rain sensor" value={irr.rainSensor ? "wet" : "dry"} /> : null}
+                <p className="muted">Read-only: this panel cannot start or stop watering.</p>
+              </article>
+            </div>
+            {irr.zones.length > 0 ? (
+              <ul className="chips" aria-label="Zones">
+                {irr.zones.map((z) => (
+                  <li key={z.n} data-state={z.running ? "up" : "idle"}><span className="chips__name">Zone {z.n}</span><span className="chips__state">{z.running ? "running" : "idle"}</span></li>
+                ))}
+              </ul>
+            ) : null}
           </section>
         ) : null}
         {adapters.length > 0 ? (

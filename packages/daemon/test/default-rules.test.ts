@@ -60,4 +60,31 @@ describe("default rule pack", () => {
     expect(ev(false, 0)).toEqual([]);
     expect(ev(false, 1_801_000).map((a) => a.ruleId)).toEqual(["tv-offline"]);
   });
+  it("a Rain Bird zone running over 90 minutes warns, stays firing through flapping, and clears when it stops", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    const ev = (value: number, at: number) => e.evaluate({ source: "rainbird", metric: "rainbird.zone.3.running", value, at });
+    const min = 60_000;
+    expect(ev(1, 0)).toEqual([]);
+    expect(ev(1, 89 * min)).toEqual([]);
+    expect(ev(1, 91 * min).map((a) => [a.ruleId, a.severity])).toEqual([["rainbird-zone-long-run", "warning"]]);
+    expect(ev(1, 92 * min)).toEqual([]);                       // edge-triggered, no repeat
+    expect(ev(0, 93 * min).map((a) => a.state)).toEqual(["resolved"]);
+  });
+  it("a short Rain Bird run (under 90 minutes) never alerts, and a restart resets the timer", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    const ev = (value: number, at: number) => e.evaluate({ source: "rainbird", metric: "rainbird.zone.1.running", value, at });
+    const min = 60_000;
+    expect(ev(1, 0)).toEqual([]); expect(ev(1, 60 * min)).toEqual([]); expect(ev(0, 61 * min)).toEqual([]);
+    expect(ev(1, 62 * min)).toEqual([]); expect(ev(1, 150 * min)).toEqual([]); // 88 min since restart
+  });
+  it("the Rain Bird controller being offline for a minute warns, and clears on return", () => {
+    const e = new RulesEngine(DEFAULT_RULES);
+    const ev = (value: number, at: number) => e.evaluate({ source: "rainbird", metric: "rainbird.online", value, at });
+    expect(ev(0, 0)).toEqual([]);
+    expect(ev(0, 61_000).map((a) => a.ruleId)).toEqual(["rainbird-offline"]);
+    expect(ev(1, 70_000).map((a) => a.state)).toEqual(["resolved"]);
+  });
+  it("no default rule can start irrigation (no action hooks)", () => {
+    expect(JSON.stringify(DEFAULT_RULES)).not.toMatch(/irrigat(e|ion) (start|on)|"action"/);
+  });
 });

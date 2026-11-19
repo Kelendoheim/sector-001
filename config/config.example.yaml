@@ -17,4 +17,8 @@ adapters:
   # Google Cast (Chromecast, Nest Hub). Read-only, static list; label is yours (only the label is shown, never the device name/IP/MAC).
   # Polls http://<host>:8008/setup/eureka_info. Emits online and a generic type (chromecast | hub).
   # - { id: cast, kind: cast, intervalMs: 15000, devices: [ { host: 192.168.1.50, label: Living room }, { host: 192.168.1.51, label: Kitchen } ] }
+  # Rain Bird LNK WiFi module (local, READ-ONLY: status queries only; no irrigation commands exist in the code).
+  # NOT yet tested on real hardware; verified only against a fake LNK server. Run `pnpm run bridge doctor` on the LAN first.
+  # host is the module's LAN address (give it a DHCP reservation). password is the LNK app password, from .env only.
+  # - { id: rainbird, kind: rainbird, host: "192.168.1.50", password: "${RAINBIRD_PASSWORD}", intervalMs: 30000 }
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts
