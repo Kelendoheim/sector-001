@@ -10,6 +10,7 @@ import { selectPihole, selectProxmox } from "./lib/infra.js";
 import { PiholePanel } from "./components/PiholePanel.js";
 import { ProxmoxPanel } from "./components/ProxmoxPanel.js";
 import { useStream } from "./lib/useStream.js";
+import { useHistoryPrefill } from "./lib/history.js";
 
 const num = (s: State, source: string, metric: string) => {
   const v = s.readings.get(`${source}|${metric}`)?.value;
@@ -31,7 +32,7 @@ export function ago(sec: number): string {
 /** "node2" -> "Node 2"; any other host name is capitalized as given. */
 const label = (id: string) => { const m = /^node(\d+)$/.exec(id); return m ? `Node ${m[1]}` : id.charAt(0).toUpperCase() + id.slice(1); };
 
-export function Dashboard({ state }: { state: State }) {
+export function Dashboard({ state, merged = (_k, live) => live }: { state: State; merged?: (key: string, live: number[]) => number[] }) {
   const nodes = selectNodes(state);
   const containers = selectContainers(state);
   const adapters = selectAdapters(state);
@@ -66,8 +67,8 @@ export function Dashboard({ state }: { state: State }) {
             <div className="grid">
               {nodes.map((n) => {
                 const source = n.sources[0] ?? src;
-                const cpuH = state.history.get(`${source}|${n.id}.cpu.used_pct`) ?? [];
-                const memH = state.history.get(`${source}|${n.id}.memory.used_pct`) ?? [];
+                const cpuH = merged(`${source}|${n.id}.cpu.used_pct`, state.history.get(`${source}|${n.id}.cpu.used_pct`) ?? []);
+                const memH = merged(`${source}|${n.id}.memory.used_pct`, state.history.get(`${source}|${n.id}.memory.used_pct`) ?? []);
                 const down = n.container === "down";
                 return (
                   <article className="panel" key={n.id} data-down={down || undefined}>
@@ -230,4 +231,11 @@ export function Dashboard({ state }: { state: State }) {
   );
 }
 
-export function App() { return <Dashboard state={useStream()} />; }
+/** Only the series that have a sparkline are prefilled. */
+const sparked = (r: { metric: string }) => /\.(cpu|memory)\.used_pct$/.test(r.metric);
+
+export function App() {
+  const state = useStream();
+  const { merged } = useHistoryPrefill(state, { filter: sparked });
+  return <Dashboard state={state} merged={merged} />;
+}
