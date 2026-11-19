@@ -82,4 +82,18 @@ describe("Dashboard with real-host data", () => {
     expect(screen.getByText("Garage-AP")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Clients: 6" })).toBeInTheDocument();
   });
+  it("shows a Media section for the TV and Cast devices, and hides it otherwise", () => {
+    const plain = reduce(initialState, { type: "connection", connected: true });
+    const { unmount } = render(<Dashboard state={plain} />);
+    expect(screen.queryByRole("heading", { name: "Media" })).toBeNull();
+    unmount();
+    let s = plain;
+    for (const [src, m, v] of [["tv", "tv.online", true], ["tv", "tv.power", "standby"], ["cast", "cast.Living-room.online", true], ["cast", "cast.Living-room.type", "hub"], ["cast", "cast.Den.online", false]] as const)
+      s = reduce(s, { type: "reading", reading: { source: src, metric: m, value: v, at: 1 } });
+    render(<Dashboard state={s} />);
+    expect(screen.getByRole("heading", { name: "Media" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Power: standby" })).toBeInTheDocument();
+    expect(screen.getByText("Living-room")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Status: offline" })).toBeInTheDocument();
+  });
 });

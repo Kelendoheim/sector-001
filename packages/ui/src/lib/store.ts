@@ -96,6 +96,28 @@ export function selectNetwork(s: State): NetworkView {
   return { devices, clients, updatable, version };
 }
 
+export interface MediaView {
+  tv?: { online: boolean; power?: string; modelClass?: string };
+  cast: Array<{ name: string; online: boolean; type?: string }>;
+}
+
+export function selectMedia(s: State): MediaView {
+  let tv: MediaView["tv"];
+  const by = new Map<string, { name: string; online: boolean; type?: string }>();
+  for (const r of s.readings.values()) {
+    if (r.metric === "tv.online") tv = { ...tv, online: r.value === true };
+    else if (r.metric === "tv.power") tv = { online: false, ...tv, power: String(r.value) };
+    else if (r.metric === "tv.model_class") tv = { online: false, ...tv, modelClass: String(r.value) };
+    const m = /^cast\.(.+)\.(online|type)$/.exec(r.metric);
+    if (!m) continue;
+    const d = by.get(m[1]!) ?? { name: m[1]!, online: false };
+    if (m[2] === "online") d.online = r.value === true; else d.type = String(r.value);
+    by.set(m[1]!, d);
+  }
+  const cast = [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return tv ? { tv, cast } : { cast };
+}
+
 export interface NodeView { id: string; cpu?: number; memory?: number; disk?: number; container?: string; sources: string[] }
 
 export function selectNodes(s: State): NodeView[] {

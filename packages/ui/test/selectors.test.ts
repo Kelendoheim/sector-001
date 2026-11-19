@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Reading } from "@sector-001/core";
-import { initialState, reduce, selectNodes, selectContainers, selectAdapters, selectNetwork } from "../src/lib/store.js";
+import { initialState, reduce, selectNodes, selectContainers, selectAdapters, selectNetwork, selectMedia } from "../src/lib/store.js";
 
 const rd = (source: string, metric: string, value: number | string | boolean): Reading => ({ source, metric, value, at: 1 });
 const feed = (rs: Reading[]) => rs.reduce((s, r) => reduce(s, { type: "reading", reading: r }), initialState);
@@ -44,5 +44,17 @@ describe("selectors for real hosts", () => {
   });
   it("selectNetwork is empty without UniFi data", () => {
     expect(selectNetwork(feed([rd("d", "x", 1)])).devices).toEqual([]);
+  });
+
+  it("selectMedia gathers the TV and Cast devices", () => {
+    const s = feed([rd("tv", "tv.online", true), rd("tv", "tv.power", "standby"), rd("tv", "tv.model_class", "frame"),
+      rd("cast", "cast.Living-room.online", true), rd("cast", "cast.Living-room.type", "hub"), rd("cast", "cast.Den.online", false)]);
+    expect(selectMedia(s)).toEqual({
+      tv: { online: true, power: "standby", modelClass: "frame" },
+      cast: [{ name: "Den", online: false }, { name: "Living-room", online: true, type: "hub" }],
+    });
+  });
+  it("selectMedia is empty without TV or Cast data", () => {
+    expect(selectMedia(feed([rd("d", "x", 1)]))).toEqual({ cast: [] });
   });
 });

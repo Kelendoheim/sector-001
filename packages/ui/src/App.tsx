@@ -4,7 +4,7 @@ import { Readout } from "./components/Readout.js";
 import { Sparkline } from "./components/Sparkline.js";
 import { AlertBanner } from "./components/AlertBanner.js";
 import { AlertLog } from "./components/AlertLog.js";
-import { selectAdapters, selectContainers, selectNetwork, selectNodes, type State } from "./lib/store.js";
+import { selectAdapters, selectContainers, selectMedia, selectNetwork, selectNodes, type State } from "./lib/store.js";
 import { useStream } from "./lib/useStream.js";
 
 const num = (s: State, source: string, metric: string) => {
@@ -20,6 +20,7 @@ export function Dashboard({ state }: { state: State }) {
   const containers = selectContainers(state);
   const adapters = selectAdapters(state);
   const net = selectNetwork(state);
+  const media = selectMedia(state);
   const hasNet = [...state.readings.values()].some((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."));
   const active = [...state.active.values()];
   const src = [...state.readings.values()].find((r) => r.metric.startsWith("dns.") || r.metric.startsWith("net."))?.source ?? "sim";
@@ -97,6 +98,26 @@ export function Dashboard({ state }: { state: State }) {
                   {net.updatable ? <Readout label="Updates" value={net.updatable} unit="available" /> : null}
                 </article>
               ) : null}
+            </div>
+          </section>
+        ) : null}
+        {media.tv || media.cast.length > 0 ? (
+          <section aria-labelledby="media-h">
+            <h2 id="media-h">Media</h2>
+            <div className="grid">
+              {media.tv ? (
+                <article className="panel" data-down={!media.tv.online || undefined}>
+                  <h3>{media.tv.modelClass === "frame" ? "Frame TV" : "TV"}</h3>
+                  <Readout label="Power" value={media.tv.power ?? (media.tv.online ? "on" : "off")} />
+                </article>
+              ) : null}
+              {media.cast.map((c) => (
+                <article className="panel" key={c.name} data-down={!c.online || undefined}>
+                  <h3>{c.name}</h3>
+                  <Readout label="Status" value={c.online ? "online" : "offline"} />
+                  {c.type ? <Readout label="Type" value={c.type === "hub" ? "Hub" : "Chromecast"} /> : null}
+                </article>
+              ))}
             </div>
           </section>
         ) : null}
