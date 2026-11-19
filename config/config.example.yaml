@@ -28,4 +28,10 @@ adapters:
   # TokenProvider exists this adapter reports an "auth not implemented" error and shows offline. intervalMs must be >= 60000.
   # Put WHISKER_EMAIL and WHISKER_PASSWORD in the gitignored .env (fake example values: you@example.com / not-a-real-password).
   # - { id: litterbox, kind: litterrobot, email: "${WHISKER_EMAIL}", password: "${WHISKER_PASSWORD}", intervalMs: 120000 }
+  # Pi-hole v6 (REST API, read-only). password is the web/app password, from .env only. Emits queries, blocked %, blocking on/off, gravity count, client counts.
+  # Pi-hole v5 legacy: add apiVersion: 5 and token: "${PIHOLE_TOKEN}" instead of password (GET /admin/api.php?summaryRaw).
+  # - { id: pihole, kind: pihole, baseUrl: "http://192.168.1.2", password: "${PIHOLE_PASSWORD}", intervalMs: 15000 }   # https + self-signed: add caFile: config/<host>.pem
+  # Proxmox VE (API token, GET only). Create a token (Datacenter > Permissions > API Tokens) with role PVEAuditor on /. Port 8006 uses a self-signed cert:
+  # pin it once with  pnpm run pin-cert 192.168.1.3 8006  then caFile (or insecureTls: true as a last resort). tokenId is not secret; tokenSecret is .env only.
+  # - { id: pve, kind: proxmox, baseUrl: "https://192.168.1.3:8006", tokenId: "monitor@pve!sector", tokenSecret: "${PVE_TOKEN_SECRET}", caFile: config/192.168.1.3.pem, intervalMs: 15000 }
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts
