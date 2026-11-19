@@ -11,4 +11,7 @@ adapters:
   # UniFi Network (official local API, read-only). Create the key in UniFi Network > Settings > Integrations.
   # Then pin the console certificate once:  pnpm run pin-cert 192.168.1.1   (compare the printed fingerprint with your console)
   # - { id: unifi, kind: unifi, baseUrl: "https://192.168.1.1", apiKey: "${UNIFI_API_KEY}", caFile: config/192.168.1.1.pem, site: Default, intervalMs: 10000 }
+  # MEATER probe (official cloud API, BETA, read-only). Use your MEATER app login; put MEATER_EMAIL and MEATER_PASSWORD in .env.
+  # Probes only appear while the app/Block is connected and a cook is running; no probe is normal. Poll slowly (API asks for <= 2 requests/min).
+  # - { id: meater, kind: meater, email: "${MEATER_EMAIL}", password: "${MEATER_PASSWORD}", intervalMs: 30000 }   # optional: baseUrl (tests only)
 # rules: []           # empty uses the built-in pack; see packages/daemon/src/default-rules.ts

@@ -4,6 +4,7 @@ import { SimAdapter } from "./sim.js";
 import { HostAdapter } from "./adapters/host.js";
 import { DockerAdapter } from "./adapters/docker.js";
 import { UnifiAdapter } from "./adapters/unifi.js";
+import { MeaterAdapter } from "./adapters/meater.js";
 import { GuardedAdapter } from "./adapters/breaker.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -26,6 +27,7 @@ export function createAdapter(c: AdapterCfg): Adapter {
         insecureTls: c.insecureTls === true,
       });
     }
+    case "meater": return new MeaterAdapter({ id: c.id, email: str("email") ?? "", password: str("password") ?? "", baseUrl: str("baseUrl") });
     default: throw new Error(`adapter "${c.id}": unknown kind "${c.kind}"`);
   }
 }
