@@ -26,3 +26,17 @@ describe("config", () => {
     expect(c.server.token).toHaveLength(20);
   });
 });
+
+describe("commands config", () => {
+  it("defaults to disabled with an empty allow-list and 10/min", async () => {
+    const { parseConfig } = await import("../src/config.js");
+    const c = parseConfig("adapters:\n  - { id: s, kind: sim, commands: {} }\n  - { id: t, kind: sim }\n", {});
+    expect(c.adapters[0]!.commands).toEqual({ enabled: false, allow: [], rateLimit: { perMinute: 10 }, autoConfirm: false });
+    expect(c.adapters[1]!.commands).toBeUndefined();
+    expect(c.audit.path).toBe("data/audit.log");
+  });
+  it("rejects a nonsensical rate limit", async () => {
+    const { parseConfig } = await import("../src/config.js");
+    expect(() => parseConfig("adapters:\n  - { id: s, kind: sim, commands: { rateLimit: { perMinute: 0 } } }\n", {})).toThrow();
+  });
+});

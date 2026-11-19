@@ -6,6 +6,18 @@ import { buildAdapters } from "./registry.js";
 import { DEFAULT_RULES } from "./default-rules.js";
 import { HistoryStore } from "./history.js";
 import { resolve } from "node:path";
+import { AuditLog } from "./commands/audit.js";
+import { CommandService } from "./commands/service.js";
+import { Automation } from "./commands/automation.js";
+
+/** Values that must never reach the audit log: the server token and every non-trivial string in adapter config except ids. */
+function collectSecrets(cfg: ReturnType<typeof resolveConfig>, env: NodeJS.ProcessEnv): string[] {
+  const out = new Set<string>();
+  if (cfg.server.token) out.add(cfg.server.token);
+  for (const a of cfg.adapters) for (const [k, v] of Object.entries(a)) if (typeof v === "string" && v.length >= 6 && /key|token|pass|secret|cred/i.test(k)) out.add(v);
+  for (const [k, v] of Object.entries(env)) if (v && v.length >= 8 && /key|token|pass|secret/i.test(k)) out.add(v);
+  return [...out];
+}
 
 async function main() {
   loadDotEnv(findRoot(process.cwd()), process.env);
@@ -23,10 +35,16 @@ async function main() {
     run();
     return setInterval(run, ms);
   });
-  const app = await buildServer(hub, cfg.server.token);
+  const audit = new AuditLog(resolve(root, cfg.audit.path), { secrets: collectSecrets(cfg, process.env) });
+  const policy = Object.fromEntries(cfg.adapters.filter((c) => c.commands).map((c) => [c.id, c.commands!]));
+  const commands = new CommandService({ mode: cfg.mode, adapters, policy, audit, publish: (m) => hub.publish(m) });
+  const automation = new Automation(rules, commands);
+  hub.onAlert = (a) => { automation.handle(a).catch((e) => console.error(`[automation] ${(e as Error).message}`)); };
+  const sweepTimer = setInterval(() => commands.sweep(), 15_000);
+  const app = await buildServer(hub, cfg.server.token, { commands, audit });
   await app.listen({ host: cfg.server.host, port: cfg.server.port });
   console.log(`sector-001 ${cfg.mode} mode listening on ${cfg.server.host}:${cfg.server.port}`);
-  const stop = async () => { intervals.forEach(clearInterval); clearInterval(pruneTimer); history?.close(); await app.close(); for (const a of adapters) await a.close?.(); process.exit(0); };
+  const stop = async () => { intervals.forEach(clearInterval); clearInterval(pruneTimer); clearInterval(sweepTimer); history?.close(); await app.close(); for (const a of adapters) await a.close?.(); process.exit(0); };
   process.on("SIGINT", stop); process.on("SIGTERM", stop);
 }
 main().catch((e) => { console.error((e as Error).message); process.exit(1); });
