@@ -45,7 +45,7 @@ async function main() {
   hub.onAlert = (a) => { automation.handle(a).catch((e) => console.error(`[automation] ${(e as Error).message}`)); };
   const sweepTimer = setInterval(() => commands.sweep(), 15_000);
   const stopSubs = startSubscriptions(adapters, (r) => hub.ingest(r)); // push-capable adapters also stream; polling stays as resync
-  const app = await buildServer(hub, cfg.server.token, { commands, audit });
+  const app = await buildServer(hub, cfg.server.token, { commands, audit }, { staticDir: cfg.server.staticDir ? resolve(root, cfg.server.staticDir) : undefined });
   await app.listen({ host: cfg.server.host, port: cfg.server.port });
   console.log(`sector-001 ${cfg.mode} mode listening on ${cfg.server.host}:${cfg.server.port}`);
   const stop = async () => { intervals.forEach(clearInterval); clearInterval(pruneTimer); clearInterval(sweepTimer); stopSubs(); history?.close(); await app.close(); for (const a of adapters) await a.close?.(); process.exit(0); };

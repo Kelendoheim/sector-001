@@ -13,3 +13,4 @@ captures/
 playwright-report/
 test-results/
 *.pem
+docs/media/*.webm

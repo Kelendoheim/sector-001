@@ -1,0 +1,15 @@
+.git
+**/node_modules
+**/dist
+data
+captures
+.env
+.env.*
+config/config.yaml
+config/*.local.yaml
+*.pem
+*.sqlite
+*.log
+playwright-report
+test-results
+docs/media

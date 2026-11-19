@@ -1,5 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import websocket from "@fastify/websocket";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { extname, join, resolve as resolvePath, sep } from "node:path";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { AlertEvent, Reading, ServerMessage } from "@sector-001/core";
 import { RulesEngine } from "./rules.js";
@@ -59,8 +61,29 @@ export interface CommandRoutes { commands: CommandService; audit: AuditLog }
 /** Short, non-reversible id for the audit log. Never the token itself. */
 const actorOf = (token: string | undefined) => (token ? createHash("sha256").update(token).digest("hex").slice(0, 8) : "anonymous");
 
-export async function buildServer(hub: Hub, token: string | undefined, cmd?: CommandRoutes): Promise<FastifyInstance> {
+export interface ServerOptions { /** Demo only: directory of the built UI. Refused when a token is set or in live mode. */ staticDir?: string }
+
+const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".map": "application/json", ".txt": "text/plain; charset=utf-8" };
+const STATIC_HEADERS = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "x-frame-options": "DENY",
+  "content-security-policy": "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+};
+
+/** Resolve a request path to a file strictly inside root, or undefined. Rejects NUL, backslashes and any traversal. */
+function staticFile(root: string, urlPath: string): string | undefined {
+  let p: string;
+  try { p = decodeURIComponent(urlPath); } catch { return undefined; }
+  if (p.includes("\0") || p.includes("\\")) return undefined;
+  const full = resolvePath(root, "." + (p.startsWith("/") ? p : `/${p}`));
+  if (full !== root && !full.startsWith(root + sep)) return undefined;
+  try { return statSync(full).isFile() ? full : undefined; } catch { return undefined; }
+}
+
+export async function buildServer(hub: Hub, token: string | undefined, cmd?: CommandRoutes, opts: ServerOptions = {}): Promise<FastifyInstance> {
   if (cmd && hub.mode === "live" && !token) throw new Error("commands require a server token in live mode");
+  if (opts.staticDir && (token || hub.mode === "live")) throw new Error("static UI serving is demo-only and token-less");
   const app = Fastify({ logger: false });
   await app.register(websocket, { options: { maxPayload: 1024 } });
 
@@ -134,6 +157,20 @@ export async function buildServer(hub: Hub, token: string | undefined, cmd?: Com
     if (raw !== undefined) { if (!/^\d{1,6}$/.test(raw) || Number(raw) < 1) return reply.code(400).send({ error: "limit must be a positive integer" }); limit = Math.min(500, Number(raw)); }
     return { entries: cmd.audit.tail(limit) };
   });
+  if (opts.staticDir) {
+    const root = resolvePath(opts.staticDir);
+    const index = join(root, "index.html");
+    if (!existsSync(index)) throw new Error("server.staticDir has no index.html (build the UI first)");
+    app.setNotFoundHandler(async (req, reply) => {
+      const path = req.url.split("?")[0]!;
+      if ((req.method !== "GET" && req.method !== "HEAD") || path.startsWith("/api/") || path === "/ws") return reply.code(404).send({ error: "not_found" });
+      let file = staticFile(root, path);
+      if (!file && !extname(path) && !path.includes("..")) file = index; // SPA fallback only for extension-less routes
+      if (!file) return reply.code(404).send({ error: "not_found" });
+      reply.headers({ ...STATIC_HEADERS, "content-type": MIME[extname(file)] ?? "application/octet-stream", "cache-control": file === index ? "no-cache" : "public, max-age=3600" });
+      return reply.send(readFileSync(file));
+    });
+  }
   app.get("/ws", { websocket: true }, (socket) => {
     const send = (m: ServerMessage) => { if (socket.readyState === 1) socket.send(JSON.stringify(m)); };
     send(hub.hello()); send(hub.snapshot());

@@ -1,0 +1,8 @@
+# Container demo: simulated data only. Bound to 0.0.0.0 INSIDE the container; compose publishes the port on 127.0.0.1 only.
+# exposeDemo is accepted only with sim adapters, no commands, no token (see SECURITY.md, "Container demo").
+mode: demo
+server: { host: 0.0.0.0, port: 8001, exposeDemo: true, staticDir: packages/ui/dist }
+history: { enabled: true, path: /data/history.sqlite, retentionDays: 1, minIntervalMs: 10000 }
+audit: { path: /data/audit.log }
+adapters:
+  - { id: sim, kind: sim, intervalMs: 2000 }
