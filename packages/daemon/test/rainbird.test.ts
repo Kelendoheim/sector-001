@@ -53,12 +53,13 @@ describe("zone bitmask decoding (vectors from pyrainbird tests)", () => {
 });
 
 // ---- fake LNK server: same encrypted protocol, implemented independently of the adapter's request path -----------
-interface Fake { available: string[]; active: string[]; rainDelay: number; sensor: number | "nack"; model: string; mode: "ok" | "403" | "430" | "503" | "garbage" | "rpc-busy" }
+interface Fake { writeMode: "ok" | "nack" | "noop"; available: string[]; active: string[]; rainDelay: number; sensor: number | "nack"; model: string; mode: "ok" | "403" | "430" | "503" | "garbage" | "rpc-busy" }
 let srv: http.Server; let port = 0;
 let fake: Fake; let seen: string[]; let bodies: Buffer[];
+const maskOf = (zones: number[]) => { const b = [0, 0, 0, 0]; for (const z of zones) b[(z - 1) >> 3]! |= 1 << ((z - 1) & 7); return b.map((x) => x.toString(16).padStart(2, "0")).join("").toUpperCase(); };
 const reset = () => {
   seen = []; bodies = [];
-  fake = { available: ["0F000000"], active: ["00000000"], rainDelay: 0, sensor: 0, model: "820006090C", mode: "ok" };
+  fake = { writeMode: "ok", available: ["0F000000"], active: ["00000000"], rainDelay: 0, sensor: 0, model: "820006090C", mode: "ok" };
 };
 beforeAll(async () => {
   srv = http.createServer((req, res) => {
@@ -88,6 +89,14 @@ beforeAll(async () => {
         case "3F": return out(`BF${page.toString(16).padStart(2, "0").toUpperCase()}${fake.active[page] ?? "00000000"}`);
         case "36": return out(`B6${fake.rainDelay.toString(16).padStart(4, "0").toUpperCase()}`);
         case "3E": return fake.sensor === "nack" ? out("00") : out(`BE${(fake.sensor as number).toString(16).padStart(2, "0")}`);
+        case "39": { // ManuallyRunStation: 39 + zone(4 hex) + minutes(2 hex)
+          if (fake.writeMode === "nack") return out("00" + "39" + "03");
+          const z = parseInt(d.slice(2, 6), 16);
+          if (fake.writeMode === "ok") fake.active = [maskOf([z])];
+          return out("0139");
+        }
+        case "40": if (fake.writeMode === "nack") return out("004003"); if (fake.writeMode === "ok") fake.active = ["00000000"]; return out("0140");
+        case "37": if (fake.writeMode === "nack") return out("003703"); if (fake.writeMode === "ok") fake.rainDelay = parseInt(d.slice(2, 6), 16); return out("0137");
         default: return out("00");
       }
     });
@@ -131,10 +140,17 @@ describe("RainbirdAdapter against a fake LNK server", () => {
     // pyrainbird write opcodes: 38 run program, 39 run station, 3A test, 40 stop, 37 rain delay set, 42 advance, 31 budget set
     expect(seen.some((d) => /^(38|39|3A|40|37|42|31|21|0C)/i.test(d))).toBe(false);
   });
-  it("the adapter source contains no irrigation command", () => {
+  it("the read-only adapter file declares no write opcode and the write module is the only one", () => {
     const src = readFileSync(new URL("../src/adapters/rainbird.ts", import.meta.url), "utf8");
     for (const w of ["ManuallyRun", "StopIrrigation", "RainDelaySet", "TestStations", "AdvanceStation", "WaterBudgetSet", "SetSchedule"]) expect(src).not.toContain(w);
-    expect(src).not.toMatch(/commands\s*[:=]/);
+    expect(src).not.toMatch(/"(37|38|39|3A|40|42|31)"/);
+  });
+  it("without commands: no commands declared, execute refuses, and nothing but queries is ever sent", async () => {
+    const a = mk();
+    expect(a.commands).toBeUndefined();
+    for (const [n, p] of [["sprinkler.run-zone", { zone: 1, minutes: 1 }], ["sprinkler.stop", {}], ["sprinkler.rain-delay", { days: 1 }]] as const) expect((await a.execute(n, p)).ok).toBe(false);
+    await a.poll();
+    expect(seen.some((d) => /^(38|39|3A|40|37|42|31|21|0C)/i.test(d))).toBe(false);
   });
   it("request bodies on the wire are encrypted (no plaintext method names)", async () => {
     await mk().poll();
@@ -205,5 +221,114 @@ describe("registry", () => {
   it("creates a rainbird adapter from config (password injected from env by config loader)", () => {
     const a = createAdapter({ id: "rb", kind: "rainbird", intervalMs: 5000, host: "192.168.1.50", password: "x" });
     expect(a.kind).toBe("rainbird");
+  });
+});
+
+
+const cmd = (over: object = {}) => mk({ commands: true, settleMs: 0, ...over });
+
+describe("write opcodes match pyrainbird test vectors (tests/test_rainbird.py TestSequence)", () => {
+  it("encodes", async () => {
+    const w = await import("../src/adapters/rainbird-write.js");
+    expect(w.runStationQuery(6, 18).cmd()).toBe("39000612");
+    expect(w.stopQuery().cmd()).toBe("40");
+    expect(w.rainDelayQuery(15).cmd()).toBe("37000F");
+    expect(() => w.runStationQuery(0, 5)).toThrow(); expect(() => w.runStationQuery(1, 256)).toThrow();
+  });
+});
+
+describe("irrigation commands", () => {
+  it("declares run-zone (irrigation, physical, high), stop (physical, low, not irrigation), rain-delay", () => {
+    const c = cmd().commands!;
+    expect(c["sprinkler.run-zone"]).toMatchObject({ physical: true, risk: "high", irrigation: true });
+    expect(c["sprinkler.stop"]).toMatchObject({ physical: true, risk: "low", irrigation: false });
+    expect(c["sprinkler.rain-delay"]).toMatchObject({ physical: true, irrigation: false });
+  });
+  it("validates params: zone 1..N, minutes 1..max (default 15, cap 60)", () => {
+    const s = cmd().commands!["sprinkler.run-zone"]!.paramsSchema;
+    expect(s.safeParse({ zone: 3, minutes: 15 }).success).toBe(true);
+    for (const bad of [{ zone: 0, minutes: 5 }, { zone: 1, minutes: 16 }, { zone: 1, minutes: 0 }, { zone: 1.5, minutes: 5 }, { zone: 1 }, { zone: 1, minutes: 5, x: 1 }, { zone: 129, minutes: 5 }]) expect(s.safeParse(bad).success).toBe(false);
+    expect(cmd({ maxRunMinutes: 60 }).commands!["sprinkler.run-zone"]!.paramsSchema.safeParse({ zone: 1, minutes: 60 }).success).toBe(true);
+    expect(() => cmd({ maxRunMinutes: 61 })).toThrow(/1 to 60/);
+    expect(cmd().commands!["sprinkler.rain-delay"]!.paramsSchema.safeParse({ days: 15 }).success).toBe(false);
+    expect(cmd().commands!["sprinkler.rain-delay"]!.paramsSchema.safeParse({ days: 14 }).success).toBe(true);
+  });
+  it("run-zone sends 39 + zone + minutes, then reports the re-polled state", async () => {
+    const r = await cmd().execute("sprinkler.run-zone", { zone: 3, minutes: 10 });
+    expect(r).toEqual({ ok: true, message: "zone 3 running for 10 min" });
+    expect(seen).toContain("3900030A");
+    expect(seen.indexOf("3900030A")).toBeLessThan(seen.lastIndexOf("3F00"));
+  });
+  it("refuses a zone the controller does not have, without sending the write", async () => {
+    const r = await cmd().execute("sprinkler.run-zone", { zone: 9, minutes: 5 });
+    expect(r.ok).toBe(false); expect(r.message).toMatch(/not configured/);
+    expect(seen.some((d) => d.startsWith("39"))).toBe(false);
+  });
+  it("debounce: a second start within 60 s is refused; allowed after", async () => {
+    let t = 1_700_000_000_000; const a = cmd({ now: () => t });
+    expect((await a.execute("sprinkler.run-zone", { zone: 1, minutes: 5 })).ok).toBe(true);
+    t += 30_000;
+    const r = await a.execute("sprinkler.run-zone", { zone: 2, minutes: 5 });
+    expect(r).toEqual({ ok: false, message: "refused: a zone was started less than 60 seconds ago" });
+    expect(seen.filter((d) => d.startsWith("39"))).toHaveLength(1);
+    t += 31_000;
+    expect((await a.execute("sprinkler.run-zone", { zone: 2, minutes: 5 })).ok).toBe(true);
+  });
+  it("hourly budget: refuses past 45 min, frees up after the hour", async () => {
+    let t = 1_700_000_000_000; const a = cmd({ now: () => t });
+    for (let i = 0; i < 3; i++) { expect((await a.execute("sprinkler.run-zone", { zone: 1, minutes: 15 })).ok).toBe(true); t += 61_000; }
+    const r = await a.execute("sprinkler.run-zone", { zone: 1, minutes: 1 });
+    expect(r).toEqual({ ok: false, message: "refused: would exceed the 45 minute hourly watering budget" });
+    t += 3_600_000;
+    expect((await a.execute("sprinkler.run-zone", { zone: 1, minutes: 1 })).ok).toBe(true);
+  });
+  it("concurrent run-zone calls cannot both pass the debounce", async () => {
+    const a = cmd();
+    const [x, y] = await Promise.all([a.execute("sprinkler.run-zone", { zone: 1, minutes: 5 }), a.execute("sprinkler.run-zone", { zone: 2, minutes: 5 })]);
+    expect([x.ok, y.ok].filter(Boolean)).toHaveLength(1);
+  });
+  it("NACK from the device is a failure with fixed text", async () => {
+    fake.writeMode = "nack";
+    const r = await cmd().execute("sprinkler.run-zone", { zone: 1, minutes: 5 });
+    expect(r).toEqual({ ok: false, message: "controller reply was not understood" });
+  });
+  it("an acknowledged run whose zone never shows active is not reported as success", async () => {
+    fake.writeMode = "noop";
+    const r = await cmd().execute("sprinkler.run-zone", { zone: 1, minutes: 5 });
+    expect(r.ok).toBe(false); expect(r.message).toMatch(/not shown running/);
+  });
+  it("stop works after a run, ignores the debounce/budget, and reports state", async () => {
+    const a = cmd();
+    await a.execute("sprinkler.run-zone", { zone: 2, minutes: 5 });
+    expect(await a.execute("sprinkler.stop", {})).toEqual({ ok: true, message: "all zones stopped" });
+    expect(seen).toContain("40");
+    expect(fake.active[0]).toBe("00000000");
+  });
+  it("stop reports failure if zones still run", async () => {
+    fake.active = ["01000000"]; fake.writeMode = "noop";
+    expect((await cmd().execute("sprinkler.stop", {})).ok).toBe(false);
+  });
+  it("rain-delay sets and verifies; 0 clears", async () => {
+    const a = cmd();
+    expect(await a.execute("sprinkler.rain-delay", { days: 3 })).toEqual({ ok: true, message: "rain delay set to 3 days" });
+    expect(seen).toContain("370003"); expect(fake.rainDelay).toBe(3);
+    expect(await a.execute("sprinkler.rain-delay", { days: 0 })).toEqual({ ok: true, message: "rain delay cleared" });
+  });
+  it("rejects invalid params in execute itself", async () => {
+    expect(await cmd().execute("sprinkler.run-zone", { zone: 1, minutes: 999 })).toEqual({ ok: false, message: "invalid parameters" });
+    expect(seen.some((d) => d.startsWith("39"))).toBe(false);
+  });
+  it("errors never echo the password, host or server text", async () => {
+    const r = await cmd({ password: "wrong-secret-pw" }).execute("sprinkler.stop", {});
+    expect(r).toEqual({ ok: false, message: "controller refused the password" });
+    fake.mode = "rpc-busy";
+    expect((await cmd().execute("sprinkler.stop", {})).message).toBe("controller busy, try again");
+  });
+  it("is passed through GuardedAdapter and wired by the registry only when commands.enabled", () => {
+    const base = { id: "rb", kind: "rainbird", intervalMs: 5000, host: "192.168.1.50", password: "x" };
+    expect(createAdapter(base).commands).toBeUndefined();
+    expect(createAdapter({ ...base, commands: { enabled: false, allow: ["sprinkler.run-zone"], rateLimit: { perMinute: 10 }, autoConfirm: false } }).commands).toBeUndefined();
+    const on = createAdapter({ ...base, commands: { enabled: true, allow: [], rateLimit: { perMinute: 10 }, autoConfirm: false }, maxRunMinutes: 20, minuteBudget: 30 });
+    expect(Object.keys(on.commands ?? {}).sort()).toEqual(["sprinkler.rain-delay", "sprinkler.run-zone", "sprinkler.stop"]);
   });
 });

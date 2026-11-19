@@ -48,7 +48,11 @@ export function createAdapter(c: AdapterCfg): Adapter {
       if (!Array.isArray(c.devices)) throw new Error(`adapter "${c.id}": cast needs devices: [{ host, label }]`);
       return new CastAdapter({ id: c.id, devices: c.devices as CastDevice[] });
     }
-    case "rainbird": return new RainbirdAdapter({ id: c.id, host: str("host") ?? "", password: str("password") ?? "" });
+    case "rainbird": {
+      const num = (k: string) => (typeof c[k] === "number" ? (c[k] as number) : undefined);
+      // Write opcodes exist only when commands.enabled; maxRunMinutes (default 15, cap 60) and minuteBudget (default 45) tune the safety limits.
+      return new RainbirdAdapter({ id: c.id, host: str("host") ?? "", password: str("password") ?? "", commands: c.commands?.enabled === true, maxRunMinutes: num("maxRunMinutes"), minuteBudget: num("minuteBudget") });
+    }
     case "meater": return new MeaterAdapter({ id: c.id, email: str("email") ?? "", password: str("password") ?? "", baseUrl: str("baseUrl") });
     case "litterrobot": {
       // Unofficial cloud API: long poll interval, Cognito SRP sign-in (adapters/cognito-srp.ts; offline-verified only). email/password are
