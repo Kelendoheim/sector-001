@@ -1,0 +1,12 @@
+# gitleaks configuration for sector-001.
+#
+# The Hue adapter unit tests build adapter instances against a local mock
+# server using an obviously fake app key. Allowlist that exact value so the
+# secret scan passes without masking real leaks: the allowlist matches the
+# value itself, not the file paths, so a genuine secret in a test file would
+# still be caught.
+
+[allowlist]
+  description = "Fake Hue app key used in adapter unit-test fixtures"
+  regexTarget = "match"
+  regexes = ['''k-0123456789abcdef''']

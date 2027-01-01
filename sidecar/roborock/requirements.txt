@@ -778,6 +778,10 @@ python-roborock==7.23.2 \
     --hash=sha256:b6b2d669b4cfbc4f992c9ca067660d1b6632bf37ad314ec245e1be460de5578e \
     --hash=sha256:fbbf2bbb3d3e9111ea766628585afcd580556c3ad83e8fa6560e0f35f7bb7987
     # via -r requirements.in
+typing-extensions==4.16.0 \
+    --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
+    --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5
+    # via aiohttp (python < 3.13)
 vacuum-map-parser-base==0.1.5 \
     --hash=sha256:cdbbe1905ab7b3e5929a1aefaa80b6972f796d46d53ccccdfde13d4afb510b59 \
     --hash=sha256:efbf889ae7a7a8fe6478354a1711e857ee781c2d7f3a09e5b30e714b60036c4a
