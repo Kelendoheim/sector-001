@@ -60,7 +60,13 @@ jobs:
       - run: .venv/bin/python -m pytest -q
       - run: .venv/bin/pip install pip-audit
       # Audit the pinned file without resolving again.
-      - run: .venv/bin/pip-audit --require-hashes --disable-pip -r requirements.txt
+      # pillow CVE-2026-137940 (ImageMath divide/modulo SIGFPE via crafted
+      # mode-I TIFF) has no released fix: the patch lands in 13.1.0, which is
+      # not on PyPI as of 2027-01-01 (highest release is 13.0.0). Exposure in
+      # this sidecar is nil: vacuum-map-parser only decodes map images from
+      # our own robot on the LAN and never runs ImageMath. Revisit when
+      # pillow 13.1.0 ships, then drop the ignore.
+      - run: .venv/bin/pip-audit --require-hashes --disable-pip --ignore-vulnerability CVE-2026-137940 -r requirements.txt
 
   secrets:
     name: Secret scan (gitleaks)
